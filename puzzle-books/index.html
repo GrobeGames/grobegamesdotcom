@@ -93,6 +93,9 @@
     .nav-links a.nav-highlight::after { background: linear-gradient(90deg, #2F7A38, #8FD16A); }
     .nav-links a.nav-highlight:hover { color: #1F5C2A; }
     .nav-links a.nav-books { display: inline-flex; align-items: center; gap: 6px; }
+    .nav-links a.nav-rw { color: #1a2744; }
+    .nav-links a.nav-rw::after { background: linear-gradient(90deg, #1a2744, #c8a44e); }
+    .nav-links a.nav-rw:hover { color: #1a2744; }
     .nav-new {
       font-size: 9px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; color: var(--gold-ink);
       background: linear-gradient(135deg, #F7C948, var(--gold-deep)); padding: 2px 7px; border-radius: 20px; line-height: 1.5;
@@ -306,14 +309,25 @@
       .book3d.open .b3d { transform: translateX(calc(var(--w) * 0.42)) rotateY(4deg) translateY(-10px) translateZ(40px); }
       .book3d.open .cover { transform: translateZ(calc(var(--d) / 2)) rotateY(-118deg); }
     }
+    /* Tablets: seven menu links don't fit beside the logo, so the logo sits above one centered row. */
+    @media (min-width: 601px) and (max-width: 960px) {
+      body > nav { padding: 14px 0; }
+      .nav-inner { flex-direction: column; gap: 10px; }
+      .nav-links { gap: 8px 18px; justify-content: center; flex-wrap: wrap; }
+      .nav-links a { font-size: 14px; }
+    }
+    @media (min-width: 601px) and (max-width: 760px) {
+      .nav-new { display: none; }
+    }
     @media (max-width: 600px) {
       body > nav { padding: 10px 0; }
       .nav-inner { padding: 0 12px; flex-direction: column; gap: 8px; }
       .nav-logo { font-size: 16px; }
-      .nav-links { gap: 8px 9px; justify-content: center; flex-wrap: wrap; }
+      /* Seven links: two balanced rows on phones (About to Puzzle Books, then RosterWise, Merch, Contact). */
+      .nav-links { gap: 8px 9px; justify-content: center; flex-wrap: wrap; max-width: 280px; }
       .nav-links a { font-size: 12px; }
       .nav-new { display: none; }
-      .shelf-hero { padding: 132px 16px 52px; }
+      .shelf-hero { padding: 150px 16px 52px; }
       .hero-copy p { font-size: 16px; }
       .books { padding: 44px 16px 16px; }
       .play { padding: 48px 16px 64px; }
@@ -348,6 +362,7 @@
         <li><a href="../games.html">Games</a></li>
         <li><a href="../word-meadow/index.html" class="nav-highlight">Word Meadow<span class="nav-new">New</span></a></li>
         <li><a href="index.html" class="nav-books active" aria-current="page">Puzzle Books<span class="nav-new">New</span></a></li>
+        <li><a href="../rosterwise/index.html" class="nav-rw">RosterWise</a></li>
         <li><a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
@@ -508,6 +523,7 @@
           <a href="../index.html">Home</a>
           <a href="../games.html">Games</a>
           <a href="index.html">Puzzle Books</a>
+          <a href="../rosterwise/index.html">RosterWise</a>
           <a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch Store</a>
         </div>
         <div class="footer-col">
