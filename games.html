@@ -144,6 +144,9 @@
     }
     .nav-links a.nav-highlight:hover { color: #1F5C2A; }
     .nav-links a.nav-books { display: inline-flex; align-items: center; gap: 6px; }
+    .nav-links a.nav-rw { color: #1a2744; }
+    .nav-links a.nav-rw::after { background: linear-gradient(90deg, #1a2744, #c8a44e); }
+    .nav-links a.nav-rw:hover { color: #1a2744; }
     .nav-new {
       font-size: 9px;
       font-weight: 900;
@@ -230,6 +233,9 @@
     }
     .site-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
     .site-btn:focus-visible { outline: 3px solid #c8a44e; outline-offset: 3px; }
+    .rw-actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+    .rw-more { font-weight: 800; font-size: 15px; color: #1a2744; text-decoration: none; padding: 10px 2px; }
+    .rw-more:hover { text-decoration: underline; text-decoration-color: #c8a44e; text-underline-offset: 3px; }
 
     .game-feature.alt {
       background: var(--light-gray);
@@ -620,15 +626,26 @@
       .pippy-hero { width: 68px; top: 104px; right: 4%; }
       .pippy-meadow { width: 76px; bottom: 12px; left: 2%; }
     }
+    /* Tablets: seven menu links don't fit beside the logo, so the logo sits above one centered row. */
+    @media (min-width: 601px) and (max-width: 960px) {
+      body > nav { padding: 14px 0; }
+      .nav-inner { flex-direction: column; gap: 10px; }
+      .nav-links { gap: 8px 18px; justify-content: center; flex-wrap: wrap; }
+      .nav-links a { font-size: 14px; }
+    }
+    @media (min-width: 601px) and (max-width: 760px) {
+      .nav-new { display: none; }
+    }
     @media (max-width: 600px) {
       nav { padding: 10px 0; }
       .nav-inner { padding: 0 16px; }
       .nav-logo { font-size: 17px; }
       .nav-inner { flex-direction: column; gap: 8px; }
-      .nav-links { gap: 8px 9px; justify-content: center; flex-wrap: wrap; }
+      /* Seven links: two balanced rows on phones (About to Puzzle Books, then RosterWise, Merch, Contact). */
+      .nav-links { gap: 8px 9px; justify-content: center; flex-wrap: wrap; max-width: 280px; }
       .nav-links a { font-size: 12px; }
       .nav-new { display: none; }
-      .page-hero { padding: 124px 16px 40px; }
+      .page-hero { padding: 146px 16px 40px; }
       .page-hero h1 { font-size: 30px; }
       .page-hero p { font-size: 17px; }
       .game-feature { padding: 48px 16px; }
@@ -643,7 +660,7 @@
       .fan-phone { border-width: 4px; border-radius: 18px; }
       .fan-phone:nth-child(1) { margin-right: -18px; }
       .fan-phone:nth-child(3) { margin-left: -18px; }
-      .pippy-hero { width: 54px; top: 128px; right: 3%; }
+      .pippy-hero { width: 54px; top: 150px; right: 3%; }
       .pippy-meadow { width: 58px; bottom: 8px; left: 1%; opacity: 0.9; }
       footer { padding: 36px 16px; }
       .footer-brand { font-size: 19px; }
@@ -654,7 +671,7 @@
       .nav-links { gap: 6px 7px; }
       .nav-links a { font-size: 11px; }
       .nav-logo { font-size: 15px; }
-      .page-hero { padding: 116px 12px 32px; }
+      .page-hero { padding: 138px 12px 32px; }
       .page-hero h1 { font-size: 26px; }
       .game-feature { padding: 40px 12px; }
       .game-info h2 { font-size: 24px; }
@@ -673,6 +690,7 @@
         <li><a href="games.html" class="active">Games</a></li>
         <li><a href="word-meadow/index.html" class="nav-highlight">Word Meadow<span class="nav-new">New</span></a></li>
         <li><a href="puzzle-books/index.html" class="nav-books">Puzzle Books<span class="nav-new">New</span></a></li>
+        <li><a href="rosterwise/index.html" class="nav-rw">RosterWise</a></li>
         <li><a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch</a></li>
         <li><a href="index.html#contact">Contact</a></li>
       </ul>
@@ -840,7 +858,10 @@
             No subscriptions, no ads
           </li>
         </ul>
-        <a href="https://rosterwise.app/" class="site-btn">Visit rosterwise.app</a>
+        <div class="rw-actions">
+          <a href="https://rosterwise.app/" class="site-btn">Visit rosterwise.app</a>
+          <a href="rosterwise/index.html" class="rw-more">More about RosterWise &rarr;</a>
+        </div>
       </div>
     </div>
   </section>
@@ -887,6 +908,7 @@
           <a href="index.html">Home</a>
           <a href="games.html">Games</a>
           <a href="puzzle-books/index.html">Puzzle Books</a>
+          <a href="rosterwise/index.html">RosterWise</a>
           <a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch Store</a>
         </div>
         <div class="footer-col">
