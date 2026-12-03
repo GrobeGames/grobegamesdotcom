@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Large Print Puzzle Books for Adults | Grobe Games</title>
-  <meta name="description" content="Clear Page Puzzles: large-print puzzle books for adults from Grobe Games. Word search, 9 by 9 number puzzles and a whole book of cat word searches, in big, clear print with one puzzle per page and every answer in the back.">
+  <title>Large Print Puzzle and Coloring Books for Adults | Grobe Games</title>
+  <meta name="description" content="Clear Page Puzzles and Clear Page Coloring: big, clear books for adults from Grobe Games. Word search, 9 by 9 number puzzles, cat word searches, Detective Marmalade cozy cat logic mysteries and a stained glass coloring book, on Amazon now.">
   <link rel="canonical" href="https://grobegames.com/puzzle-books/">
-  <meta property="og:title" content="Clear Page Puzzles: Large Print Puzzle Books for Adults">
-  <meta property="og:description" content="Word search, number puzzles and a whole book of cats, in big, clear print. One puzzle per page, every answer in the back.">
+  <meta property="og:title" content="Clear Page Puzzles and Coloring: Big, Clear Books for Adults">
+  <meta property="og:description" content="Word search, number puzzles, a whole book of cats, cozy cat mysteries and stained glass windows to color, in big, clear print.">
   <meta property="og:image" content="https://grobegames.com/puzzle-books/img/share.jpg">
   <meta property="og:url" content="https://grobegames.com/puzzle-books/">
   <meta property="og:type" content="website">
@@ -33,10 +33,11 @@
       --dark: #1A1A2E;
       --gray: #5D5872;
       --line: #E4DCEF;
-      /* The three book covers, as they look on screen */
+      /* The book covers, as they look on screen (Detective Marmalade shares Cat Word Search's plum) */
       --teal: #256765;  --teal-dark: #17494A;
       --navy: #1C3150;  --navy-dark: #111F36;
       --plum: #4B2850;  --plum-dark: #321A37;
+      --glass: #111930; --glass-dark: #090D1B;
       /* Puzzle tiles and highlighter colors from the covers */
       --tile: #FFF7E0;
       --sun: #F7D046;
@@ -113,6 +114,8 @@
       padding: 5px 11px; border-radius: 999px; background: #FFF1C9; color: #6B4E00; white-space: nowrap;
     }
     .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-deep); animation: blink 1.6s ease-in-out infinite; }
+    .status.is-live { background: #DDF4E4; color: #1D5A35; }
+    .status.is-live::before { background: #2E9E5B; animation: none; }
     .btn-amazon {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
       background: var(--dark); color: var(--white); border-radius: 12px; padding: 12px 18px; font-weight: 800; font-size: 15px; text-decoration: none;
@@ -151,20 +154,23 @@
     }
     .hero-copy p { font-size: 18px; color: var(--gray); max-width: 52ch; margin: 0 auto; }
 
-    .shelf-wrap { position: relative; z-index: 1; max-width: 860px; margin: 40px auto 0; }
-    .shelf { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: clamp(22px, 6vw, 72px); padding-top: 30px; }
+    .shelf-wrap { position: relative; z-index: 1; max-width: 940px; margin: 40px auto 0; }
+    .shelf { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: clamp(10px, 3.2vw, 44px); padding-top: 30px; }
     .plank {
       position: absolute; left: 0; right: 0; bottom: -20px; height: 20px; border-radius: 4px;
       background: linear-gradient(#D6A86E, #A97A45); box-shadow: 0 16px 26px rgba(80, 40, 10, 0.22);
     }
     .plank::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: linear-gradient(#8E6436, #7A552D); border-radius: 0 0 4px 4px; }
     .book3d {
-      --w: 176px; --d: 22px; --h: calc(var(--w) * 1.2933);
+      /* Five books share the shelf, so they shrink with the screen; depth follows the page count. */
+      --w: clamp(56px, 14.5vw, 150px); --d: calc(var(--w) * 0.125); --h: calc(var(--w) * 1.2933);
       appearance: none; border: 0; background: none; padding: 0; cursor: pointer; display: block;
       width: var(--w); height: var(--h); position: relative; perspective: 1100px;
       animation: shelfIn 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both; animation-delay: calc(var(--n) * 0.15s + 0.1s);
     }
-    .book3d.thin { --d: 13px; }  /* book 3 has 82 pages, books 1 and 2 have 154 */
+    .book3d.mid { --d: calc(var(--w) * 0.085); }   /* Detective Marmalade and Stained Glass: 104 pages; books 1 and 2: 154 */
+    .book3d.thin { --d: calc(var(--w) * 0.074); }  /* book 3: 82 pages */
+    .book3d.open { z-index: 2; }
     .book3d::after {
       content: ''; position: absolute; left: 4%; right: -10%; bottom: -14px; height: 18px;
       background: radial-gradient(ellipse at center, rgba(40, 20, 0, 0.3), transparent 70%);
@@ -185,7 +191,7 @@
     .cover .out img { width: 100%; height: 100%; display: block; object-fit: cover; }
     .cover .in {
       inset: 0; transform: rotateY(180deg); border-radius: 6px 2px 2px 6px; background: var(--bc); color: rgba(255, 255, 255, 0.85);
-      display: grid; place-items: center; text-align: center; font-weight: 900; font-size: calc(var(--w) * 0.07); line-height: 1.3; padding: 12%;
+      display: grid; place-items: center; text-align: center; font-weight: 900; font-size: max(7px, calc(var(--w) * 0.07)); line-height: 1.3; padding: 12%;
     }
     .firstpage {
       inset: 2px 3px 2px 0; transform: translateZ(calc(var(--d) / 2 - 1px)); background: var(--white) center / 100% 100% no-repeat;
@@ -205,7 +211,7 @@
     .picker button:hover { color: var(--purple); }
     .picker button[aria-pressed="true"] { border-color: var(--purple); color: var(--purple); }
 
-    /* ===== BOOK DETAILS (one panel per book; without JavaScript all three show) ===== */
+    /* ===== BOOK DETAILS (one panel per book; without JavaScript all five show) ===== */
     .books { padding: 60px 24px 30px; }
     .book-panel { max-width: 940px; margin: 0 auto 48px; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; align-items: center; }
     .js .book-panel { margin-bottom: 0; }
@@ -304,9 +310,9 @@
       .play { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 56px 20px 72px; }
     }
     @media (max-width: 760px) {
-      .book3d { --w: 96px; --d: 12px; }
-      .book3d.thin { --d: 8px; }
       .book3d.open .b3d { transform: translateX(calc(var(--w) * 0.42)) rotateY(4deg) translateY(-10px) translateZ(40px); }
+      /* the two right-hand books open in place: shifted right, their first page would leave the screen */
+      .book3d:nth-last-of-type(-n+2).open .b3d { transform: rotateY(4deg) translateY(-10px) translateZ(40px); }
       .book3d.open .cover { transform: translateZ(calc(var(--d) / 2)) rotateY(-118deg); }
     }
     /* Tablets: seven menu links don't fit beside the logo, so the logo sits above one centered row. */
@@ -373,9 +379,9 @@
   <header class="shelf-hero">
     <div class="tiles" id="tiles" aria-hidden="true"></div>
     <div class="hero-copy">
-      <span class="section-label">Clear Page Puzzles</span>
+      <span class="section-label">Clear Page Puzzles &amp; Coloring</span>
       <h1>Puzzle books in <span class="hl">big, clear print</span></h1>
-      <p>Three large-print puzzle books for grown-ups from Grobe Games: word search, number puzzles and a whole book of cats. Tap a book to open it.</p>
+      <p>Five big, clear books for grown-ups from Grobe Games: word search, number puzzles, a whole book of cats, cozy cat mysteries and stained glass windows to color. Tap a book to open it.</p>
     </div>
     <div class="shelf-wrap">
       <div class="shelf" id="shelf">
@@ -388,6 +394,12 @@
         <button class="book3d thin" type="button" data-book="cat-word-search" aria-controls="cat-word-search" aria-pressed="false" aria-label="Open Large Print Cat Word Search for Adults" style="--n: 2; --bc: var(--plum); --bcd: var(--plum-dark)">
           <span class="b3d"><span class="cover"><span class="face out"><img src="img/book3-front.jpg" alt="" width="600" height="776"></span><span class="face in">Clear Page Puzzles<br>Book 3</span></span><span class="face firstpage" style="background-image: url(img/book3-page5.jpg)"></span><span class="face spine" style="background-image: url(img/book3-spine.jpg)"></span><span class="face edge"></span><span class="face back"></span></span>
         </button>
+        <button class="book3d mid" type="button" data-book="detective-marmalade" aria-controls="detective-marmalade" aria-pressed="false" aria-label="Open Detective Marmalade: 40 Logic Puzzles" style="--n: 3; --bc: var(--plum); --bcd: var(--plum-dark)">
+          <span class="b3d"><span class="cover"><span class="face out"><img src="img/marmalade-front.jpg" alt="" width="600" height="776"></span><span class="face in">Clear Page Puzzles<br>Book 4</span></span><span class="face firstpage" style="background-image: url(img/marmalade-page8.jpg)"></span><span class="face spine" style="background-image: url(img/marmalade-spine.jpg)"></span><span class="face edge"></span><span class="face back"></span></span>
+        </button>
+        <button class="book3d mid" type="button" data-book="stained-glass" aria-controls="stained-glass" aria-pressed="false" aria-label="Open Stained Glass Coloring Book for Adults" style="--n: 4; --bc: var(--glass); --bcd: var(--glass-dark)">
+          <span class="b3d"><span class="cover"><span class="face out"><img src="img/stained-glass-front.jpg" alt="" width="600" height="776"></span><span class="face in">Clear Page Coloring<br>Book 1</span></span><span class="face firstpage" style="background-image: url(img/stained-glass-page5.jpg)"></span><span class="face spine" style="background-image: url(img/stained-glass-spine.jpg)"></span><span class="face edge"></span><span class="face back"></span></span>
+        </button>
         <div class="plank" aria-hidden="true"></div>
       </div>
     </div>
@@ -395,6 +407,8 @@
       <button type="button" data-book="word-search" aria-pressed="false">Word Search</button>
       <button type="button" data-book="number-puzzles" aria-pressed="false">Number Puzzles</button>
       <button type="button" data-book="cat-word-search" aria-pressed="false">Cat Word Search</button>
+      <button type="button" data-book="detective-marmalade" aria-pressed="false">Detective Marmalade</button>
+      <button type="button" data-book="stained-glass" aria-pressed="false">Stained Glass</button>
     </div>
   </header>
 
@@ -405,7 +419,7 @@
     <!-- Book 1. Facts from GrobeGames/puzzle-books: books/book1.toml (back-cover text) and the build (154 pages). -->
     <article class="book-panel" id="word-search">
       <div class="pitch-card" style="--qc: var(--teal)">
-        <span class="status">Coming soon to Amazon</span>
+        <span class="status is-live">On Amazon now</span>
         <p>Big letters. Clear pages. Hours of happy searching.</p>
         <span class="num" aria-hidden="true">1</span>
       </div>
@@ -420,9 +434,7 @@
           <li>Answers to every puzzle at the back, on 154 large 8.5 by 11 inch pages</li>
         </ul>
         <div class="actions">
-          <!-- AMAZON book1: when live, replace this span with
-               <a class="btn-amazon" href="https://www.amazon.com/dp/ASIN" target="_blank" rel="noopener">(cart svg) Buy on Amazon</a> -->
-          <span class="btn-amazon is-soon" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Amazon link coming soon</span>
+          <a class="btn-amazon" href="https://www.amazon.com/dp/B0HTMPG7R7" target="_blank" rel="noopener" aria-label="Buy Large Print Word Search for Adults on Amazon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Buy on Amazon</a>
           <button class="btn-peek" type="button" data-peek="word-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Peek inside</button>
         </div>
       </div>
@@ -431,7 +443,7 @@
     <!-- Book 2. Facts from GrobeGames/puzzle-books: books/book2.toml and the build (154 pages). -->
     <article class="book-panel" id="number-puzzles">
       <div class="pitch-card" style="--qc: var(--navy)">
-        <span class="status">Coming soon to Amazon</span>
+        <span class="status is-live">On Amazon now</span>
         <p>Big numbers. Clear grids. Pure logic.</p>
         <span class="num" aria-hidden="true">2</span>
       </div>
@@ -446,8 +458,7 @@
           <li>Answers to every puzzle at the back, on 154 large 8.5 by 11 inch pages</li>
         </ul>
         <div class="actions">
-          <!-- AMAZON book2: when live, replace this span with a link, as for book 1 -->
-          <span class="btn-amazon is-soon" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Amazon link coming soon</span>
+          <a class="btn-amazon" href="https://www.amazon.com/dp/B0HTMBNLHM" target="_blank" rel="noopener" aria-label="Buy Large Print Number Puzzles for Adults on Amazon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Buy on Amazon</a>
           <button class="btn-peek" type="button" data-peek="number-puzzles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Peek inside</button>
         </div>
       </div>
@@ -471,9 +482,58 @@
           <li>Answers to every puzzle at the back, on 82 large 8.5 by 11 inch pages</li>
         </ul>
         <div class="actions">
-          <!-- AMAZON book3: when live, replace this span with a link, as for book 1 -->
+          <!-- AMAZON book3: when live, replace this span with a link like book 1's (its ASIN in the href and the
+               aria-label), and its "Coming soon to Amazon" status with the "On Amazon now" one -->
           <span class="btn-amazon is-soon" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Amazon link coming soon</span>
           <button class="btn-peek" type="button" data-peek="cat-word-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Peek inside</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Book 4. Facts from GrobeGames/puzzle-books: books/marmalade/book.toml (back-cover text) and the build (104 pages). -->
+    <article class="book-panel" id="detective-marmalade">
+      <div class="pitch-card" style="--qc: var(--plum)">
+        <span class="status is-live">On Amazon now</span>
+        <p>Cozy cat mysteries, solved one clue at a time.</p>
+        <span class="num" aria-hidden="true">4</span>
+      </div>
+      <div class="book-info">
+        <div class="series">Clear Page Puzzles &middot; Book 4</div>
+        <h2>Detective Marmalade</h2>
+        <p class="sub">40 Logic Puzzles: Cozy Cat Mysteries, Easy to Hard</p>
+        <ul>
+          <li>40 cozy mysteries on Plum Lane, each with its own picture of the house, the garden or the street</li>
+          <li>Easy, Medium and Hard: grids grow from 3 by 3 to 5 by 5, and some cases add a fourth question, when?</li>
+          <li>Every case has exactly one answer, reached by reasoning alone, with no guessing</li>
+          <li>A final case hidden in your answers, plus whisker hints and full answers at the back, on 104 large 8.5 by 11 inch pages</li>
+        </ul>
+        <div class="actions">
+          <a class="btn-amazon" href="https://www.amazon.com/dp/B0HTMZMY9J" target="_blank" rel="noopener" aria-label="Buy Detective Marmalade on Amazon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Buy on Amazon</a>
+          <button class="btn-peek" type="button" data-peek="detective-marmalade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Peek inside</button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Clear Page Coloring, book 1. Facts from GrobeGames/puzzle-books: books/stained-glass.toml and the build (104 pages). -->
+    <article class="book-panel" id="stained-glass">
+      <div class="pitch-card" style="--qc: var(--glass)">
+        <span class="status is-live">On Amazon now</span>
+        <p>Fifty glowing windows, waiting for your colors.</p>
+        <span class="num" aria-hidden="true">1</span>
+      </div>
+      <div class="book-info">
+        <div class="series">Clear Page Coloring &middot; Book 1</div>
+        <h2>Stained Glass Coloring Book for Adults</h2>
+        <p class="sub">50 Bold and Easy Windows with Thick Lines and Big Spaces</p>
+        <ul>
+          <li>50 stained glass windows: rose windows, Gothic arches, round arches, geometric panels and flowers</li>
+          <li>Thick, bold lead lines, and every space to color at least a fifth of an inch across</li>
+          <li>Every picture on its own page, with a blank back so markers can't bleed onto the next one</li>
+          <li>A page to test your colors first, and 104 large 8.5 by 11 inch pages</li>
+        </ul>
+        <div class="actions">
+          <a class="btn-amazon" href="https://www.amazon.com/dp/B0HTNGRLR7" target="_blank" rel="noopener" aria-label="Buy Stained Glass Coloring Book for Adults on Amazon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6.2"/></svg>Buy on Amazon</a>
+          <button class="btn-peek" type="button" data-peek="stained-glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Peek inside</button>
         </div>
       </div>
     </article>
@@ -560,12 +620,12 @@
     $$('.animate').forEach(el => observer.observe(el));
 
     /* ---------- The bookshelf ---------- */
-    const BOOKS = ['word-search', 'number-puzzles', 'cat-word-search'];
+    const BOOKS = ['word-search', 'number-puzzles', 'cat-word-search', 'detective-marmalade', 'stained-glass'];
     const shelf = $('#shelf');
     const tiles = $('#tiles');
     if (!reduce) {
       const chars = 'ABCDEGHKLMNOPRSTWY123456789';
-      const cols = ['var(--teal)', 'var(--navy)', 'var(--plum)', 'var(--purple)', 'var(--orange)'];
+      const cols = ['var(--teal)', 'var(--navy)', 'var(--plum)', 'var(--purple)', 'var(--orange)', 'var(--glass)'];
       const narrow = window.matchMedia('(max-width: 760px)').matches;
       for (let i = 0; i < (narrow ? 10 : 20); i++) {
         const s = document.createElement('span');
@@ -719,7 +779,9 @@
     const PAGES = {
       'word-search': ['Large Print Word Search for Adults', [['img/book1-page5.jpg', 'Puzzle 1: In the Garden'], ['img/book1-page6.jpg', 'Puzzle 2: Kitchen Drawer']]],
       'number-puzzles': ['Large Print Number Puzzles for Adults', [['img/book2-page5.jpg', 'Puzzle 1 (easy)'], ['img/book2-page85.jpg', 'Puzzle 81 (hard)']]],
-      'cat-word-search': ['Large Print Cat Word Search for Adults', [['img/book3-page5.jpg', 'Puzzle 1: Cat Breeds, Part One'], ['img/book3-page6.jpg', 'Puzzle 2: Cat Breeds, Part Two']]]
+      'cat-word-search': ['Large Print Cat Word Search for Adults', [['img/book3-page5.jpg', 'Puzzle 1: Cat Breeds, Part One'], ['img/book3-page6.jpg', 'Puzzle 2: Cat Breeds, Part Two']]],
+      'detective-marmalade': ['Detective Marmalade', [['img/marmalade-page8.jpg', 'Case 1: The Wash-Day Socks'], ['img/marmalade-page9.jpg', 'Case 1: the clues and the grid']]],
+      'stained-glass': ['Stained Glass Coloring Book for Adults', [['img/stained-glass-page5.jpg', 'Window 1: Wheel Rose of Twelve'], ['img/stained-glass-page7.jpg', 'Window 2: Lancet with Medallions']]]
     };
     const peek = $('#peek');
     let lastFocus = null;
