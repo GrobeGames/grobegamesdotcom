@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Grobe Bears – splash animation (prototype)</title>
+<meta name="claude:search" content="An animated splash screen for Grobe Games: the brown bear and panda mascots walk in, high-five with a starburst, hop back, and the GROBE GAMES logo drops in around them. Tap to replay. A cut-out, paper-puppet style mascot intro on a soft lavender background.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #efe6fb; }
+  body.transparent { background: transparent; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+  .hint {
+    position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none;
+    font: 800 14px/1.2 Nunito, system-ui, sans-serif; color: #6b4fa0; opacity: 0; transition: opacity .6s;
+  }
+  .hint.show { opacity: .75; }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img"
+  aria-label="The Grobe Games bears walk in, give each other a high five, and present the Grobe Games logo."></canvas>
+<div class="hint" id="hint">Tap to replay</div>
+<script src="parts/parts.js"></script>
+<script>
+/*
+ * Grobe Bears splash — a cut-out ("paper puppet") animation of the logo art.
+ *
+ * The logo was split into parts by build/extract_parts.py; parts/parts.js lists
+ * where each part sits in the logo's 1386x730 space, its pivot and its stacking
+ * order. Everything below is a pure function of time, renderAt(t), so the same
+ * code drives the live page and the frame-by-frame video recorder.
+ *
+ * URL options:  ?loop          play forever (fades out and restarts)
+ *               ?bg=none       transparent background (for overlays)
+ *               ?caption=TEXT  small line under the logo at the end, e.g. grobegames.com
+ *               ?calm          background does not drift (used for the GIF)
+ *               ?record        no autoplay; exposes window.SPLASH for the recorder
+ */
+(() => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const RECORD = params.has('record');
+  const LOOP = params.has('loop');
+  const TRANSPARENT = params.get('bg') === 'none';
+  const CAPTION = params.get('caption') || '';
+  const CALM = params.has('calm');          // background holds still (keeps GIFs small)
+  const REDUCED = !RECORD && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (TRANSPARENT) document.body.classList.add('transparent');
+
+  const MAN = window.BEAR_PARTS;
+  const PARTS = MAN.parts.slice().sort((a, b) => a.z - b.z);
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  // ------------------------------------------------------------------ timing
+  const DUR = 8.6;            // one full play, including the hold on the logo
+  const T_HIT = 3.0;          // paws meet
+  const T_WALK = 2.55;        // walk-in ends
+  const U_HIT = 154;          // how far each bear moves toward the middle (logo px) at the hit
+  const U_STOP = U_HIT - 30;  // where they stop walking, just out of reach
+  const FEET = { brown: [180, 706], panda: [1185, 706] };
+  const HIP = { brown: 575, panda: 592 };
+  const ARM_UP = { brown: -1, panda: 1 };     // rotation sign that lifts each arm
+  const TOWARD = { brown: 1, panda: -1 };     // +1 = toward the right
+  const STRIDE = 215;
+  const LETTERS = ['letter-g', 'letter-r', 'letter-o', 'letter-b', 'letter-e'];
+  const LETTER_T0 = 5.0, LETTER_GAP = 0.12, LETTER_FALL = 0.36;
+  const landTime = i => LETTER_T0 + i * LETTER_GAP + LETTER_FALL;
+  const ARM_DOWN = { brown: landTime(0) - 0.04, panda: landTime(4) - 0.04 };
+  const HOPS = [[3.32, 3.78, 62], [3.92, 4.35, 40], [4.47, 4.9, 34]];
+  const BRAND = { yellow: '#FFD23F', pink: '#FF5DA2', purple: '#9B5DE5', deep: '#4C1D95', white: '#FFFFFF' };
+
+  // ------------------------------------------------------------------ easing
+  const E = {
+    lin: u => u,
+    io: u => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2),
+    out: u => 1 - Math.pow(1 - u, 3),
+    out2: u => 1 - (1 - u) * (1 - u),
+    in: u => u * u,
+    back: u => { const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); },
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  // keys: [[time, value, easeIntoThisKey?], ...]
+  function track(t, keys) {
+    if (t <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i++) {
+      const [t1, v1, e] = keys[i], [t0, v0] = keys[i - 1];
+      if (t <= t1) return lerp(v0, v1, E[e || 'io']((t - t0) / (t1 - t0)));
+    }
+    return keys[keys.length - 1][1];
+  }
+  const bump = (t, t0, t1) => (t > t0 && t < t1 ? Math.sin(Math.PI * (t - t0) / (t1 - t0)) : 0);
+
+  // ------------------------------------------------------------------ camera
+  const FOCUS = { x: -30, y: -90, w: 1446, h: 870 };
+  let view = { s: 1, ox: 0, oy: 0, cw: 1, ch: 1, left: -30, right: 1416 };
+  function layout() {
+    const dpr = RECORD ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    const s = Math.min(cw / FOCUS.w, ch / FOCUS.h);
+    const ox = (cw - FOCUS.w * s) / 2 - FOCUS.x * s;
+    const oy = (ch - FOCUS.h * s) / 2 - FOCUS.y * s - (CAPTION && ch / cw > 0.9 ? 40 * s : 0);
+    view = { s, ox, oy, cw, ch, left: -ox / s, right: (cw - ox) / s };
+  }
+
+  // ------------------------------------------------------------------ bears
+  // u = distance moved toward the middle (0 = resting in the logo)
+  function uStart(b) {
+    // just off-screen: brown's cuff tip is at x≈528, the panda's paw at x≈899
+    const u = b === 'brown' ? view.left - 548 : -(view.right - 879);
+    return Math.max(u, -1100);
+  }
+  function uOf(b, t) {
+    return track(t, [[0, uStart(b)], [T_WALK, U_STOP, 'out2'], [2.85, U_STOP - 16], [T_HIT, U_HIT, 'in'],
+      [3.25, U_STOP - 40, 'out'], [3.9, U_STOP - 44], [4.35, 40], [4.47, 40], [4.9, 0]]);
+  }
+  function bearState(b, t) {
+    const u = uOf(b, t);
+    const st = { dx: u * TOWARD[b], dy: 0, rot: 0, k: 0, bob: 0, sway: 0, liftL: 0, liftR: 0, arm: 0, breath: 0 };
+
+    // walking gait, driven by distance so the feet keep pace with the ground
+    if (t < T_WALK + 0.05) {
+      const speed = Math.abs(uOf(b, t + 0.02) - uOf(b, t - 0.02)) / 0.04;
+      const amp = clamp(speed / 230, 0, 1);
+      const phi = 2 * Math.PI * Math.abs(u - uStart(b)) / STRIDE + (b === 'panda' ? Math.PI : 0);
+      const s = Math.sin(phi);
+      st.liftL = Math.max(0, s) * 17 * amp;
+      st.liftR = Math.max(0, -s) * 17 * amp;
+      st.bob = -Math.abs(s) * 9 * amp;
+      st.sway = s * 3.4 * amp;
+      st.k += (1 - Math.abs(s)) * 0.018 * amp;          // tiny squash as each foot lands
+    }
+
+    // lean toward / away from the partner, squash and stretch around the hit
+    st.rot = track(t, [[2.45, 0], [2.85, -6], [T_HIT, 7, 'in'], [3.3, -2, 'out'], [3.6, 0]]);
+    st.k += track(t, [[2.55, 0], [2.85, 0.035], [2.97, -0.03, 'in'], [3.04, 0.06, 'out2'], [3.32, 0, 'back']]);
+
+    // hops: crouch, stretch in the air, squash on landing
+    for (const [t0, t1, h] of HOPS) {
+      const a = (t - t0) / (t1 - t0);
+      if (a > 0 && a < 1) { st.dy -= h * 4 * a * (1 - a); st.k -= 0.04 * Math.sin(Math.PI * a); }
+      st.k += 0.05 * bump(t, t0 - 0.1, t0) + 0.06 * bump(t, t1, t1 + 0.17);
+    }
+
+    // arms: wave on the way in, wind up, swing for the high five, wave, then rest on the letters
+    const wave = (f, ph) => Math.sin(2 * Math.PI * f * t + ph);
+    const ph = b === 'panda' ? 1.3 : 0;
+    const walkArm = 7 + 7 * wave(1.8, ph);
+    const keyed = track(t, [[2.4, 8], [2.85, -10], [T_HIT, 21, 'in'], [3.25, 12, 'out']]);
+    let arm = t < 2.4 ? walkArm : (t < 2.6 ? lerp(walkArm, keyed, (t - 2.4) / 0.2) : keyed);
+    if (t > 3.25) {
+      const happy = 13 + 8 * wave(2.2, ph);
+      arm = lerp(keyed, happy, clamp((t - 3.25) / 0.25, 0, 1));
+      const tDown = ARM_DOWN[b];
+      if (t > tDown) arm = lerp(happy, 0, E.back(clamp((t - tDown) / 0.28, 0, 1)));
+    }
+    st.arm = arm;
+
+    // idle breathing once everything has settled
+    if (t > 6.3) st.breath = 0.007 * Math.sin(2 * Math.PI * (t - 6.3) / 2.6 + (b === 'panda' ? 1.7 : 0));
+    return st;
+  }
+
+  function bearMatrix(b, st) {
+    const [fx, fy] = FEET[b];
+    const m = new DOMMatrix();
+    m.translateSelf(st.dx, st.dy);
+    m.translateSelf(fx, fy);
+    m.rotateSelf(st.rot * TOWARD[b] + st.sway);
+    m.scaleSelf(1 + st.k, 1 - st.k);
+    m.translateSelf(-fx, -fy);
+    return m;
+  }
+  function partMatrix(p, b, st, bearM) {
+    const m = DOMMatrix.fromMatrix(bearM);
+    if (p.name.includes('-leg-')) {
+      const lift = p.name.endsWith('-l') ? st.liftL : st.liftR;
+      const out = p.name.endsWith('-l') ? -1 : 1;
+      const [px, py] = p.pivot;
+      m.translateSelf(px, py); m.rotateSelf(out * lift * 0.35); m.translateSelf(-px, -py);
+      m.translateSelf(0, -lift);
+      return m;
+    }
+    m.translateSelf(0, st.bob);
+    if (st.breath) {
+      const [fx] = FEET[b];
+      m.translateSelf(fx, HIP[b]); m.scaleSelf(1 - st.breath * 0.4, 1 + st.breath); m.translateSelf(-fx, -HIP[b]);
+    }
+    if (p.name.endsWith('-arm')) {
+      const [px, py] = p.pivot;
+      m.translateSelf(px, py); m.rotateSelf(ARM_UP[b] * st.arm); m.translateSelf(-px, -py);
+    }
+    return m;
+  }
+
+  // ------------------------------------------------------------------ the word
+  function letterState(i, t) {
+    const t0 = LETTER_T0 + i * LETTER_GAP;
+    if (t < t0) return null;
+    const a = (t - t0) / LETTER_FALL;
+    if (a < 1) return { dy: -860 * (1 - a * a), rot: (i % 2 ? 7 : -7) * (1 - a), sx: 0.95, sy: 1.07 };
+    const s = t - t0 - LETTER_FALL;
+    const sq = 0.15 * bump(s, 0, 0.11) - 0.05 * bump(s, 0.11, 0.3);
+    const dy = -20 * bump(s, 0.08, 0.3) - 6 * bump(s, 0.3, 0.42);
+    return { dy, rot: 0, sx: 1 + sq * 0.7, sy: 1 - sq };
+  }
+  function popState(name, t) {
+    if (name === 'games') {
+      const sc = track(t, [[6.0, 0], [6.28, 1.14, 'out'], [6.44, 1]]);
+      return sc > 0.001 ? { sc, alpha: 1 } : null;
+    }
+    const sc = track(t, [[6.22, 0.4], [6.52, 1.06, 'out'], [6.68, 1]]);
+    const alpha = track(t, [[6.22, 0], [6.38, 1]]);
+    return alpha > 0.001 ? { sc, alpha } : null;
+  }
+
+  // ------------------------------------------------------------------ effects
+  let HIT_POINT = [707, 180];
+  function computeHitPoint() {
+    const pts = ['brown', 'panda'].map(b => {
+      const st = bearState(b, T_HIT);
+      const p = PARTS.find(q => q.name === b + '-arm');
+      const tip = b === 'brown' ? [526, 214] : [904, 232];
+      return partMatrix(p, b, st, bearMatrix(b, st)).transformPoint(new DOMPoint(...tip));
+    });
+    HIT_POINT = [(pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2];
+  }
+  // tiny deterministic random
+  const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  function star(cx, cy, r, points, inner, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const rr = i % 2 ? r * inner : r, a = rot + i * Math.PI / points - Math.PI / 2;
+      ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  }
+
+  function drawBurst(t) {
+    const s = t - T_HIT;
+    if (s < 0 || s > 1.4) return;
+    const [hx, hy] = HIT_POINT;
+    ctx.save();
+    // flash
+    if (s < 0.2) {
+      const e = s / 0.2, r = 40 + 170 * E.out(e);
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
+      g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - e)})`);
+      g.addColorStop(0.5, `rgba(255,236,150,${0.6 * (1 - e)})`);
+      g.addColorStop(1, 'rgba(255,236,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // rays
+    if (s < 0.42) {
+      const e = s / 0.42, n = 14;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + 0.2, w = 0.11 * (1 - e) + 0.02;
+        const r0 = 45 + 150 * E.out(e), r1 = r0 + (90 + 60 * (i % 2)) * (1 - e * 0.6);
+        ctx.fillStyle = i % 2 ? BRAND.white : BRAND.yellow;
+        ctx.globalAlpha = 1 - e;
+        ctx.beginPath();
+        ctx.moveTo(hx + Math.cos(a - w) * r0, hy + Math.sin(a - w) * r0);
+        ctx.lineTo(hx + Math.cos(a) * r1, hy + Math.sin(a) * r1);
+        ctx.lineTo(hx + Math.cos(a + w) * r0, hy + Math.sin(a + w) * r0);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // ring
+    if (s < 0.45) {
+      const e = s / 0.45;
+      ctx.globalAlpha = 1 - e;
+      ctx.strokeStyle = BRAND.yellow; ctx.lineWidth = 16 * (1 - e) + 1;
+      ctx.beginPath(); ctx.arc(hx, hy, 24 + 210 * E.out(e), 0, Math.PI * 2); ctx.stroke();
+    }
+    // confetti stars
+    const cols = [BRAND.yellow, BRAND.pink, BRAND.purple, BRAND.white, BRAND.yellow];
+    for (let i = 0; i < 16; i++) {
+      const life = 0.85 + 0.45 * rnd(i);
+      if (s > life) continue;
+      const a = i / 16 * Math.PI * 2 + rnd(i + 40) * 0.5 - Math.PI / 2;
+      const v = 420 + 320 * rnd(i + 80);
+      const x = hx + Math.cos(a) * v * s, y = hy + Math.sin(a) * v * s + 700 * s * s;
+      ctx.globalAlpha = clamp(1.4 * (1 - s / life), 0, 1);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.strokeStyle = 'rgba(76,29,149,.35)'; ctx.lineWidth = 2;
+      star(x, y, 11 + 10 * rnd(i + 120), 5, 0.5, s * (4 + 6 * rnd(i + 7)) * (i % 2 ? 1 : -1));
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShout(t) {
+    const s = t - (T_HIT + 0.04);
+    if (s < 0 || s > 1.35) return;
+    const sc = track(s, [[0, 0.2], [0.18, 1.18, 'out'], [0.3, 1]]);
+    const alpha = s > 1.05 ? 1 - (s - 1.05) / 0.3 : 1;
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    ctx.translate(HIT_POINT[0], HIT_POINT[1] - 225 - 18 * s);
+    ctx.rotate(-0.06);
+    ctx.scale(sc, sc);
+    ctx.font = '900 76px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 18; ctx.strokeStyle = BRAND.deep; ctx.strokeText('HIGH FIVE!', 0, 0);
+    ctx.lineWidth = 7; ctx.strokeStyle = BRAND.white; ctx.strokeText('HIGH FIVE!', 0, 0);
+    const g = ctx.createLinearGradient(0, -34, 0, 34);
+    g.addColorStop(0, '#FFE66D'); g.addColorStop(1, '#FFB627');
+    ctx.fillStyle = g; ctx.fillText('HIGH FIVE!', 0, 0);
+    ctx.restore();
+  }
+
+  function drawDust(t) {
+    for (let i = 0; i < LETTERS.length; i++) {
+      const s = t - landTime(i);
+      if (s < 0 || s > 0.5) continue;
+      const p = PARTS.find(q => q.name === LETTERS[i]);
+      const by = p.y + p.h - 6;
+      for (let j = 0; j < 6; j++) {
+        const side = j < 3 ? -1 : 1, k = j % 3;
+        const x0 = side < 0 ? p.x + 10 : p.x + p.w - 10;
+        const x = x0 + side * (30 + 26 * k) * E.out(s / 0.5), y = by - (12 + 10 * k) * E.out(s / 0.5);
+        ctx.globalAlpha = 0.55 * (1 - s / 0.5);
+        ctx.fillStyle = '#d9c6f5';
+        ctx.beginPath(); ctx.arc(x, y, 9 + 9 * (s / 0.5) + 3 * k, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const TWINKLES = [[612, 150, 0.0], [775, 95, 0.55], [700, 215, 1.1], [352, 640, 0.8], [1000, 650, 0.3]];
+  function drawTwinkles(t) {
+    if (t < 6.4) return;
+    for (const [x, y, off] of TWINKLES) {
+      const s = Math.pow(Math.max(0, Math.sin(2 * Math.PI * (t - 6.4 - off) / 1.7)), 3);
+      if (s < 0.02) continue;
+      ctx.save();
+      ctx.globalAlpha = s;
+      ctx.fillStyle = BRAND.yellow;
+      star(x, y, 16 * s, 4, 0.28, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawShadow(b, st) {
+    const [fx, fy] = FEET[b];
+    const lift = clamp(-st.dy / 80, 0, 1);
+    ctx.save();
+    ctx.translate(fx + st.dx, fy + 8);
+    ctx.scale(1, 0.13);
+    const r = 165 * (1 - 0.35 * lift);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(76,29,149,${0.26 * (1 - 0.5 * lift)})`);
+    g.addColorStop(1, 'rgba(76,29,149,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ background
+  function drawBackground(t) {
+    if (CALM) t = 0;
+    const { cw, ch } = view;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (TRANSPARENT) return;
+    const g = ctx.createRadialGradient(cw / 2, ch * 0.42, 0, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.6);
+    g.addColorStop(0, '#fdfaff'); g.addColorStop(0.5, '#f2e9fd'); g.addColorStop(1, '#dccbf4');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+    const blobs = [[0.12, 0.2, '#c9a8f7'], [0.88, 0.18, '#f9b4d7'], [0.8, 0.86, '#c9a8f7'], [0.16, 0.84, '#fde59a'], [0.5, 0.06, '#fde59a']];
+    const R = Math.max(cw, ch) * 0.28;
+    blobs.forEach(([x, y, c], i) => {
+      const bx = (x + 0.02 * Math.sin(t * 0.4 + i * 2)) * cw, by = (y + 0.02 * Math.cos(t * 0.33 + i)) * ch;
+      const bg = ctx.createRadialGradient(bx, by, 0, bx, by, R);
+      bg.addColorStop(0, c + '55'); bg.addColorStop(1, c + '00');
+      ctx.fillStyle = bg; ctx.fillRect(bx - R, by - R, 2 * R, 2 * R);
+    });
+  }
+
+  // ------------------------------------------------------------------ frame
+  const imgs = {};
+  let wordLayer = null, wordCtx = null;
+
+  function drawPart(p, m) {
+    const c = ctx.getTransform();
+    ctx.setTransform(c.multiply(m));
+    ctx.drawImage(imgs[p.name], p.x, p.y);
+    ctx.setTransform(c);
+  }
+
+  function renderAt(t) {
+    layout();
+    drawBackground(t);
+    const { s, ox, oy } = view;
+    // a short camera shake on the high five
+    let sx = 0, sy = 0;
+    if (t > T_HIT && t < T_HIT + 0.35) {
+      const d = Math.pow(1 - (t - T_HIT) / 0.35, 2);
+      sx = Math.sin(t * 91) * 7 * d; sy = Math.cos(t * 77) * 6 * d;
+    }
+    ctx.setTransform(s, 0, 0, s, ox + sx * s, oy + sy * s);
+
+    const st = { brown: bearState('brown', t), panda: bearState('panda', t) };
+    const bm = { brown: bearMatrix('brown', st.brown), panda: bearMatrix('panda', st.panda) };
+    drawShadow('brown', st.brown);
+    drawShadow('panda', st.panda);
+
+    for (const p of PARTS) {
+      if (p.group === 'word') {
+        if (p.name === LETTERS[0]) drawWord(t);
+        continue;
+      }
+      drawPart(p, partMatrix(p, p.group, st[p.group], bm[p.group]));
+    }
+    drawDust(t);
+    drawBurst(t);
+    drawShout(t);
+    drawTwinkles(t);
+    drawCaption(t);
+
+    // loop: fade back to an empty stage
+    if (LOOP && t > DUR - 0.45) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const a = (t - (DUR - 0.45)) / 0.45;
+      if (TRANSPARENT) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${a})`; }
+      else ctx.fillStyle = `rgba(239,230,251,${a})`;
+      ctx.fillRect(0, 0, view.cw, view.ch);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // letters, "GAMES" and the pill; drawn on their own layer so a shine can sweep across them
+  function drawWord(t) {
+    const shineAt = t > 6.9 ? (t - 6.9) % 4.2 : -1;
+    const shining = shineAt >= 0 && shineAt < 0.9;
+    const target = shining ? wordCtx : ctx;
+    const base = ctx.getTransform();
+    if (shining) {
+      if (wordLayer.width !== view.cw || wordLayer.height !== view.ch) { wordLayer.width = view.cw; wordLayer.height = view.ch; }
+      wordCtx.setTransform(1, 0, 0, 1, 0, 0);
+      wordCtx.clearRect(0, 0, view.cw, view.ch);
+    }
+    const put = (p, m, alpha = 1) => {
+      target.setTransform(base.multiply(m));
+      target.globalAlpha = alpha;
+      target.drawImage(imgs[p.name], p.x, p.y);
+      target.globalAlpha = 1;
+    };
+    LETTERS.forEach((name, i) => {
+      const ls = letterState(i, t);
+      if (!ls) return;
+      const p = PARTS.find(q => q.name === name);
+      const [px, py] = p.pivot;
+      const m = new DOMMatrix().translate(0, ls.dy).translate(px, py).rotate(ls.rot).scale(ls.sx, ls.sy).translate(-px, -py);
+      put(p, m);
+    });
+    for (const name of ['games', 'pill']) {
+      const ps = popState(name, t);
+      if (!ps) continue;
+      const p = PARTS.find(q => q.name === name);
+      const [px, py] = p.pivot;
+      put(p, new DOMMatrix().translate(px, py).scale(ps.sc).translate(-px, -py), ps.alpha);
+    }
+    target.setTransform(base);
+    if (shining) {
+      const u = shineAt / 0.9;
+      wordCtx.setTransform(base);
+      wordCtx.globalCompositeOperation = 'source-atop';
+      const x = lerp(150, 1250, E.io(u));
+      const g = wordCtx.createLinearGradient(x - 120, 200, x + 120, 420);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      wordCtx.fillStyle = g; wordCtx.fillRect(100, 200, 1300, 450);
+      wordCtx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(wordLayer, 0, 0);
+      ctx.setTransform(base);
+    }
+  }
+
+  function drawCaption(t) {
+    if (!CAPTION || t < 6.55) return;
+    ctx.save();
+    ctx.globalAlpha = clamp((t - 6.55) / 0.4, 0, 1);
+    ctx.font = '800 40px Nunito, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6b3fb8';
+    ctx.fillText(CAPTION, 662, 700 - 18 * (1 - ctx.globalAlpha));
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ boot
+  const ready = Promise.all(PARTS.map(p => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = res; im.onerror = () => rej(new Error('could not load ' + p.name));
+    im.src = `parts/${p.name}.${MAN.ext || 'png'}`;
+    imgs[p.name] = im;
+  }))).then(() => (document.fonts ? document.fonts.load('900 76px Nunito').catch(() => {}) : null))
+    .then(() => {
+      wordLayer = document.createElement('canvas');
+      wordCtx = wordLayer.getContext('2d');
+      layout();
+      computeHitPoint();
+    });
+
+  window.SPLASH = { ready, renderAt, duration: DUR, layout };
+  if (RECORD) return;
+
+  const hint = document.getElementById('hint');
+  let start = null;
+  function frame(now) {
+    if (start === null) start = now;
+    let t = (now - start) / 1000;
+    if (LOOP) t %= DUR;
+    renderAt(t);
+    if (!LOOP && t > DUR - 1) hint.classList.add('show');
+    requestAnimationFrame(frame);
+  }
+  ready.then(() => {
+    if (REDUCED) { renderAt(6.85); addEventListener('resize', () => renderAt(6.85)); return; }
+    requestAnimationFrame(frame);
+    canvas.addEventListener('click', () => { start = null; hint.classList.remove('show'); });
+  });
+})();
+</script>
+</body>
+</html>
