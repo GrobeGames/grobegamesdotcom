@@ -6,6 +6,8 @@
  *   node bears-splash/build/record.js                       all formats into bears-splash/video/
  *   node bears-splash/build/record.js --stills 1,3,5.6      PNG stills only (for checking)
  *   node bears-splash/build/record.js --out DIR --only reel
+ *   node bears-splash/build/record.js --stills 4 --query nologo   (extra page options)
+ *   node bears-splash/build/record.js --only post --until 6 --out DIR   (a short test clip, no GIF)
  *
  * Needs: Playwright with Chromium, and ffmpeg on the PATH. Run from the repo root.
  */
@@ -21,6 +23,8 @@ const opt = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0
 const OUT = path.resolve(opt('out', path.join(ROOT, 'video')));
 const ONLY = opt('only', '');
 const STILLS = opt('stills', '');
+const EXTRA = opt('query', '');           // extra page options, e.g. nologo
+const UNTIL = Number(opt('until', 0));    // stop after this many seconds (test clips)
 const FPS = 30;
 
 const FORMATS = [
@@ -81,7 +85,7 @@ async function recordGif(browser, url, dur) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve();
-  const base = `http://127.0.0.1:${srv.address().port}/index.html?record`;
+  const base = `http://127.0.0.1:${srv.address().port}/index.html?record${EXTRA ? '&' + EXTRA : ''}`;
   const browser = await chromium.launch();
   try {
     if (STILLS) {
@@ -96,7 +100,8 @@ async function recordGif(browser, url, dur) {
     }
     for (const f of FORMATS.filter(f => !ONLY || f.key === ONLY)) {
       const page = await openPage(browser, `${base}&loop&${f.query}`, f.w, f.h);
-      const dur = await page.evaluate(() => window.SPLASH.duration);
+      const full = await page.evaluate(() => window.SPLASH.duration);
+      const dur = UNTIL > 0 ? Math.min(UNTIL, full) : full;
       const n = Math.round(dur * FPS);
       const mp4 = path.join(OUT, `grobe-bears-${f.key}-${f.w}x${f.h}.mp4`);
       const enc = ffmpeg(['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
@@ -108,7 +113,7 @@ async function recordGif(browser, url, dur) {
       await enc.done;
       await page.close();
       console.log(mp4);
-      if (f.key === 'post') await recordGif(browser, `${base}&loop&calm&${f.query}`, dur);
+      if (f.key === 'post' && !UNTIL) await recordGif(browser, `${base}&loop&calm&${f.query}`, dur);
     }
   } finally {
     await browser.close();

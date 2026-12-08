@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Grobe Bears – splash animation (prototype)</title>
-<meta name="claude:search" content="An animated splash screen for Grobe Games: the brown bear and panda mascots walk in, high-five with a starburst, hop back, and the GROBE GAMES logo drops in around them. Tap to replay. A cut-out, paper-puppet style mascot intro on a soft lavender background.">
+<meta name="claude:search" content="An animated splash screen for Grobe Games: Papa Bear and Panda Bear walk in, notice each other, smile, give each other a real high five with a starburst, laugh, watch the GROBE GAMES logo drop in above them and wave at the viewer. Cut-out puppet animation with blinking, glances and changing expressions. Tap to replay.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
@@ -22,22 +22,27 @@
 </head>
 <body>
 <canvas id="stage" role="img"
-  aria-label="The Grobe Games bears walk in, give each other a high five, and present the Grobe Games logo."></canvas>
+  aria-label="Papa Bear and Panda Bear walk in, give each other a high five, and wave under the Grobe Games logo."></canvas>
 <div class="hint" id="hint">Tap to replay</div>
+<script src="rig/rig.js"></script>
 <script src="parts/parts.js"></script>
 <script>
 /*
- * Grobe Bears splash — a cut-out ("paper puppet") animation of the logo art.
+ * Grobe Bears splash, v2: a cut-out ("paper puppet") animation of the bears
+ * from the waving-hello art (raw-art/bears/), with lowered arms from the model
+ * sheets. build/extract_rig.py bakes the parts into rig/; rig/rig.js lists each
+ * part's place in the 928x1152 source picture, its pivot, stacking order, and
+ * the face geometry (eyes, mouth) used for blinks, glances and expressions.
+ * The GROBE letters, GAMES and the pill come from the logo (parts/).
  *
- * The logo was split into parts by build/extract_parts.py; parts/parts.js lists
- * where each part sits in the logo's 1386x730 space, its pivot and its stacking
- * order. Everything below is a pure function of time, renderAt(t), so the same
- * code drives the live page and the frame-by-frame video recorder.
+ * Everything is a pure function of time, renderAt(t), so the same code drives
+ * the live page and the frame-by-frame recorder (build/record.js).
  *
  * URL options:  ?loop          play forever (fades out and restarts)
  *               ?bg=none       transparent background (for overlays)
- *               ?caption=TEXT  small line under the logo at the end, e.g. grobegames.com
+ *               ?caption=TEXT  small line under the bears at the end, e.g. grobegames.com
  *               ?calm          background does not drift (used for the GIF)
+ *               ?nologo        bears only (no letters)
  *               ?record        no autoplay; exposes window.SPLASH for the recorder
  */
 (() => {
@@ -47,34 +52,21 @@
   const LOOP = params.has('loop');
   const TRANSPARENT = params.get('bg') === 'none';
   const CAPTION = params.get('caption') || '';
-  const CALM = params.has('calm');          // background holds still (keeps GIFs small)
+  const CALM = params.has('calm');
+  const NOLOGO = params.has('nologo');
   const REDUCED = !RECORD && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (TRANSPARENT) document.body.classList.add('transparent');
 
-  const MAN = window.BEAR_PARTS;
-  const PARTS = MAN.parts.slice().sort((a, b) => a.z - b.z);
+  const RIG = window.BEAR_RIG;
+  const LOGO = window.BEAR_PARTS;
+  const P = {};
+  RIG.parts.forEach(p => { P[p.name] = p; });
+  const LP = {};
+  LOGO.parts.forEach(p => { LP[p.name] = p; });
   const canvas = document.getElementById('stage');
   const ctx = canvas.getContext('2d');
 
-  // ------------------------------------------------------------------ timing
-  const DUR = 8.6;            // one full play, including the hold on the logo
-  const T_HIT = 3.0;          // paws meet
-  const T_WALK = 2.55;        // walk-in ends
-  const U_HIT = 154;          // how far each bear moves toward the middle (logo px) at the hit
-  const U_STOP = U_HIT - 30;  // where they stop walking, just out of reach
-  const FEET = { brown: [180, 706], panda: [1185, 706] };
-  const HIP = { brown: 575, panda: 592 };
-  const ARM_UP = { brown: -1, panda: 1 };     // rotation sign that lifts each arm
-  const TOWARD = { brown: 1, panda: -1 };     // +1 = toward the right
-  const STRIDE = 215;
-  const LETTERS = ['letter-g', 'letter-r', 'letter-o', 'letter-b', 'letter-e'];
-  const LETTER_T0 = 5.0, LETTER_GAP = 0.12, LETTER_FALL = 0.36;
-  const landTime = i => LETTER_T0 + i * LETTER_GAP + LETTER_FALL;
-  const ARM_DOWN = { brown: landTime(0) - 0.04, panda: landTime(4) - 0.04 };
-  const HOPS = [[3.32, 3.78, 62], [3.92, 4.35, 40], [4.47, 4.9, 34]];
-  const BRAND = { yellow: '#FFD23F', pink: '#FF5DA2', purple: '#9B5DE5', deep: '#4C1D95', white: '#FFFFFF' };
-
-  // ------------------------------------------------------------------ easing
+  // ------------------------------------------------------------------ helpers
   const E = {
     lin: u => u,
     io: u => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2),
@@ -95,145 +87,357 @@
     return keys[keys.length - 1][1];
   }
   const bump = (t, t0, t1) => (t > t0 && t < t1 ? Math.sin(Math.PI * (t - t0) / (t1 - t0)) : 0);
+  const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
-  // ------------------------------------------------------------------ camera
-  const FOCUS = { x: -30, y: -90, w: 1446, h: 870 };
-  let view = { s: 1, ox: 0, oy: 0, cw: 1, ch: 1, left: -30, right: 1416 };
+  // ------------------------------------------------------------------ timing
+  const DUR = 11.2;
+  const T_STOP = 2.3;      // walk-in ends
+  const T_HIT = 4.0;       // paws meet
+  const T_LOGO = 5.35;     // first letter starts falling
+  const T_WAVE = 7.0;      // outer arms up to wave at the camera
+  const LETTER_GAP = 0.13, LETTER_FALL = 0.36;
+  const LETTERS = ['letter-g', 'letter-r', 'letter-o', 'letter-b', 'letter-e'];
+  const landTime = i => T_LOGO + i * LETTER_GAP + LETTER_FALL;
+  const BRAND = { yellow: '#FFD23F', pink: '#FF5DA2', purple: '#9B5DE5', deep: '#4C1D95', white: '#FFFFFF' };
+
+  // ------------------------------------------------------------------ stage layout (rig px)
+  const BEARS = ['brown', 'panda'];
+  const PRE = { brown: 'b', panda: 'p' };
+  const FEET = { brown: [300, 1046], panda: [660, 1046] };
+  const HOME = { brown: -125, panda: 125 };          // where each bear stands (dx from the source picture)
+  const TOWARD = { brown: 1, panda: -1 };
+  const MIRROR_C = { brown: 628, panda: 1290 };       // mirror axis that moves the raised arm to the inner shoulder
+  const OUT_SIGN = { brown: -1, panda: 1 };           // screen direction of each bear's outer side
+  const STRIDE = 200;
+  // the logo sits above the bears: logo px -> rig px
+  const LOGO_S = 0.86;
+  const LOGO_M = new DOMMatrix().translate(480, 0).scale(LOGO_S).translate(-656, -238);
+  const FOCUS = NOLOGO ? { x: -40, y: 300, w: 1040, h: 800 } : { x: -40, y: -40, w: 1040, h: 1140 };
+  const FACE = RIG.faces;
+  // closed-mouth line (rig px): philtrum top, corners and centre for a straight face
+  const MOUTH = {
+    brown: { ph: [345, 546], L: [303, 561], C: [347, 564], R: [388, 562], col: [58, 30, 12], w: 3.6 },
+    panda: { ph: [601, 565], L: [582, 578], C: [605, 582], R: [641, 576], col: [22, 18, 16], w: 3.4 },
+  };
+  const LASH = { brown: [70, 38, 12], panda: [14, 12, 11] };
+
+  let view = { s: 1, ox: 0, oy: 0, cw: 1, ch: 1, left: 0, right: 0 };
   function layout() {
     const dpr = RECORD ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    const s = Math.min(cw / FOCUS.w, ch / FOCUS.h);
+    const capH = CAPTION ? 70 : 0;
+    const s = Math.min(cw / FOCUS.w, ch / (FOCUS.h + capH));
     const ox = (cw - FOCUS.w * s) / 2 - FOCUS.x * s;
-    const oy = (ch - FOCUS.h * s) / 2 - FOCUS.y * s - (CAPTION && ch / cw > 0.9 ? 40 * s : 0);
+    const oy = (ch - (FOCUS.h + capH) * s) / 2 - FOCUS.y * s;
     view = { s, ox, oy, cw, ch, left: -ox / s, right: (cw - ox) / s };
   }
 
-  // ------------------------------------------------------------------ bears
-  // u = distance moved toward the middle (0 = resting in the logo)
+  // ------------------------------------------------------------------ bear state
   function uStart(b) {
-    // just off-screen: brown's cuff tip is at x≈528, the panda's paw at x≈899
-    const u = b === 'brown' ? view.left - 548 : -(view.right - 879);
-    return Math.max(u, -1100);
+    // fully off-screen: the brown bear's right edge is x≈490, the panda's left edge x≈480
+    return b === 'brown' ? Math.min(view.left - 520, -900) - HOME.brown : Math.max(view.right - 450, 1500) - HOME.panda;
   }
-  function uOf(b, t) {
-    return track(t, [[0, uStart(b)], [T_WALK, U_STOP, 'out2'], [2.85, U_STOP - 16], [T_HIT, U_HIT, 'in'],
-      [3.25, U_STOP - 40, 'out'], [3.9, U_STOP - 44], [4.35, 40], [4.47, 40], [4.9, 0]]);
+  function dxOf(b, t) {
+    const s = uStart(b) + HOME[b], h = HOME[b], tw = TOWARD[b];
+    return track(t, [[0, s], [T_STOP, h, 'out2'],
+      [3.5, h], [3.82, h - tw * 14], [T_HIT, h + tw * 10, 'in'], [4.3, h, 'out']]);
   }
+
   function bearState(b, t) {
-    const u = uOf(b, t);
-    const st = { dx: u * TOWARD[b], dy: 0, rot: 0, k: 0, bob: 0, sway: 0, liftL: 0, liftR: 0, arm: 0, breath: 0 };
-
-    // walking gait, driven by distance so the feet keep pace with the ground
-    if (t < T_WALK + 0.05) {
-      const speed = Math.abs(uOf(b, t + 0.02) - uOf(b, t - 0.02)) / 0.04;
-      const amp = clamp(speed / 230, 0, 1);
-      const phi = 2 * Math.PI * Math.abs(u - uStart(b)) / STRIDE + (b === 'panda' ? Math.PI : 0);
+    const tw = TOWARD[b], ph = b === 'panda' ? 0.17 : 0;
+    const dx = dxOf(b, t);
+    const st = {
+      dx, dy: 0, lean: 0, k: 0, bob: 0, sway: 0, liftL: 0, liftR: 0,
+      armOut: { up: 0, rot: 0 }, armIn: { up: 0, rot: 0 },
+      head: { rot: 0, dy: 0 }, blink: 0, happy: 0, lx: 0, ly: 0, smile: 0, open: 0, breath: 0,
+    };
+    // ---- walking gait, driven by distance so the feet keep pace with the ground
+    let swing = 0;
+    if (t < T_STOP + 0.1) {
+      const speed = Math.abs(dxOf(b, t + 0.02) - dxOf(b, t - 0.02)) / 0.04;
+      const amp = clamp(speed / 200, 0, 1);
+      const phi = 2 * Math.PI * Math.abs(dx - dxOf(b, 0)) / STRIDE + (b === 'panda' ? Math.PI : 0);
       const s = Math.sin(phi);
-      st.liftL = Math.max(0, s) * 17 * amp;
-      st.liftR = Math.max(0, -s) * 17 * amp;
-      st.bob = -Math.abs(s) * 9 * amp;
-      st.sway = s * 3.4 * amp;
-      st.k += (1 - Math.abs(s)) * 0.018 * amp;          // tiny squash as each foot lands
+      st.liftL = Math.max(0, s) * 16 * amp;
+      st.liftR = Math.max(0, -s) * 16 * amp;
+      st.bob = -Math.abs(s) * 8 * amp;
+      st.sway = s * 2.6 * amp;
+      st.k += (1 - Math.abs(s)) * 0.014 * amp;
+      swing = s * 9 * amp;
+      st.head.rot = -s * 1.6 * amp;
     }
+    st.k += 0.03 * bump(t, T_STOP - 0.05, T_STOP + 0.25);     // settle after stopping
+    st.armOut.rot = -swing; st.armIn.rot = swing;
 
-    // lean toward / away from the partner, squash and stretch around the hit
-    st.rot = track(t, [[2.45, 0], [2.85, -6], [T_HIT, 7, 'in'], [3.3, -2, 'out'], [3.6, 0]]);
-    st.k += track(t, [[2.55, 0], [2.85, 0.035], [2.97, -0.03, 'in'], [3.04, 0.06, 'out2'], [3.32, 0, 'back']]);
+    // ---- notice each other, smile
+    const look = track(t, [[2.65 + ph, 0], [2.85 + ph, 1, 'out'], [4.6, 1], [4.9, 0]]);
+    st.lx = 4.5 * tw * look;
+    st.head.rot += 3.5 * tw * look;
+    st.lean += 1.2 * look;
+    st.smile = track(t, [[2.95 + ph, 0], [3.4 + ph, 1]]);
+    st.open = track(t, [[3.45 + ph * 0.5, 0], [3.56 + ph * 0.5, 1, 'in']]);
+    st.head.dy -= 6 * bump(t, 3.45 + ph * 0.5, 3.75 + ph * 0.5);
 
-    // hops: crouch, stretch in the air, squash on landing
-    for (const [t0, t1, h] of HOPS) {
-      const a = (t - t0) / (t1 - t0);
-      if (a > 0 && a < 1) { st.dy -= h * 4 * a * (1 - a); st.k -= 0.04 * Math.sin(Math.PI * a); }
-      st.k += 0.05 * bump(t, t0 - 0.1, t0) + 0.06 * bump(t, t1, t1 + 0.17);
-    }
+    // ---- high five: inner arm up, lean back, swing in, laugh
+    const inUp = track(t, [[3.5, 0], [3.72, 1, 'out'], [4.62, 1], [4.86, 0, 'in']]);
+    st.armIn.up = inUp;
+    if (inUp >= 0.5) st.armIn.rot += track(t, [[3.72, 0], [3.86, -9], [T_HIT, 8, 'in'], [4.25, 0, 'out']]) * tw * -1;
+    st.lean += track(t, [[3.5, 0], [3.85, -5], [T_HIT, 6, 'in'], [4.3, 0, 'out']]);
+    st.k += track(t, [[3.6, 0], [3.86, 0.03], [3.98, -0.025, 'in'], [4.05, 0.05, 'out2'], [4.35, 0, 'back']]);
+    const laugh = track(t, [[T_HIT + 0.04, 0], [T_HIT + 0.1, 1, 'out'], [4.85, 1], [5.0, 0]]);
+    st.happy = laugh;
+    st.head.rot += -2.5 * tw * laugh + Math.sin(t * 52) * 1.6 * laugh;
+    st.head.dy += -4 * laugh;
+    // a happy hop together after the slap
+    const hop = (t - 4.95) / 0.42;
+    if (hop > 0 && hop < 1) { st.dy -= 46 * 4 * hop * (1 - hop); st.k -= 0.04 * Math.sin(Math.PI * hop); }
+    st.k += 0.05 * bump(t, 4.85, 4.95) + 0.06 * bump(t, 5.37, 5.55);
 
-    // arms: wave on the way in, wind up, swing for the high five, wave, then rest on the letters
-    const wave = (f, ph) => Math.sin(2 * Math.PI * f * t + ph);
-    const ph = b === 'panda' ? 1.3 : 0;
-    const walkArm = 7 + 7 * wave(1.8, ph);
-    const keyed = track(t, [[2.4, 8], [2.85, -10], [T_HIT, 21, 'in'], [3.25, 12, 'out']]);
-    let arm = t < 2.4 ? walkArm : (t < 2.6 ? lerp(walkArm, keyed, (t - 2.4) / 0.2) : keyed);
-    if (t > 3.25) {
-      const happy = 13 + 8 * wave(2.2, ph);
-      arm = lerp(keyed, happy, clamp((t - 3.25) / 0.25, 0, 1));
-      const tDown = ARM_DOWN[b];
-      if (t > tDown) arm = lerp(happy, 0, E.back(clamp((t - tDown) / 0.28, 0, 1)));
-    }
-    st.arm = arm;
+    // ---- logo: look up as the letters drop, a little flinch on each landing
+    const up = NOLOGO ? 0 : track(t, [[5.15, 0], [5.35, 1, 'out'], [6.25, 1], [6.55, 0]]);
+    st.ly -= 4 * up;
+    st.head.dy += -3 * up;
+    if (!NOLOGO) for (let i = 0; i < 5; i++) st.k += 0.012 * bump(t, landTime(i), landTime(i) + 0.14);
 
-    // idle breathing once everything has settled
-    if (t > 6.3) st.breath = 0.007 * Math.sin(2 * Math.PI * (t - 6.3) / 2.6 + (b === 'panda' ? 1.7 : 0));
+    // ---- wave at the camera with the outer arm
+    const outUp = track(t, [[T_WAVE - 0.25 + ph, 0], [T_WAVE + ph, 1, 'out'], [8.55 + ph, 1], [8.85 + ph, 0, 'in']]);
+    st.armOut.up = outUp;
+    if (outUp >= 0.5) st.armOut.rot = 10 * Math.sin(2 * Math.PI * 2.2 * (t - T_WAVE - ph)) * clamp((t - T_WAVE - ph) / 0.2, 0, 1) * clamp((8.6 + ph - t) / 0.2, 0, 1);
+
+    // ---- blinks (deterministic) and a glance in the idle
+    const blinks = b === 'brown' ? [2.45, 6.75, 8.95, 10.3] : [2.52, 6.85, 9.4, 10.7];
+    for (const tb of blinks) st.blink = Math.max(st.blink, Math.min(1, 1.6 * bump(t, tb, tb + 0.16)));
+    const glance = track(t, [[9.55, 0], [9.7, 1, 'out'], [10.2, 1], [10.35, 0]]);
+    st.lx += 4 * tw * glance;
+    st.head.rot += 1.5 * tw * glance;
+
+    // ---- idle breathing once everything has settled
+    if (t > 7) st.breath = 0.006 * Math.sin(2 * Math.PI * (t - 7) / 2.6 + (b === 'panda' ? 1.7 : 0));
     return st;
   }
 
+  // ------------------------------------------------------------------ matrices
+  const rotAbout = (m, [px, py], deg) => DOMMatrix.fromMatrix(m).translate(px, py).rotate(deg).translate(-px, -py);
   function bearMatrix(b, st) {
     const [fx, fy] = FEET[b];
-    const m = new DOMMatrix();
-    m.translateSelf(st.dx, st.dy);
-    m.translateSelf(fx, fy);
-    m.rotateSelf(st.rot * TOWARD[b] + st.sway);
-    m.scaleSelf(1 + st.k, 1 - st.k);
-    m.translateSelf(-fx, -fy);
-    return m;
+    return new DOMMatrix()
+      .translate(st.dx, st.dy)
+      .translate(fx, fy)
+      .rotate(st.lean * TOWARD[b] + st.sway)
+      .scale(1 + st.k, 1 - st.k)
+      .translate(-fx, -fy);
   }
-  function partMatrix(p, b, st, bearM) {
-    const m = DOMMatrix.fromMatrix(bearM);
-    if (p.name.includes('-leg-')) {
-      const lift = p.name.endsWith('-l') ? st.liftL : st.liftR;
-      const out = p.name.endsWith('-l') ? -1 : 1;
-      const [px, py] = p.pivot;
-      m.translateSelf(px, py); m.rotateSelf(out * lift * 0.35); m.translateSelf(-px, -py);
-      m.translateSelf(0, -lift);
-      return m;
-    }
-    m.translateSelf(0, st.bob);
+  function bodyMatrix(b, st, bm) {
+    const m = DOMMatrix.fromMatrix(bm).translate(0, st.bob);
     if (st.breath) {
       const [fx] = FEET[b];
-      m.translateSelf(fx, HIP[b]); m.scaleSelf(1 - st.breath * 0.4, 1 + st.breath); m.translateSelf(-fx, -HIP[b]);
-    }
-    if (p.name.endsWith('-arm')) {
-      const [px, py] = p.pivot;
-      m.translateSelf(px, py); m.rotateSelf(ARM_UP[b] * st.arm); m.translateSelf(-px, -py);
+      return m.translate(fx, 900).scale(1 - st.breath * 0.4, 1 + st.breath).translate(-fx, -900);
     }
     return m;
   }
-
-  // ------------------------------------------------------------------ the word
-  function letterState(i, t) {
-    const t0 = LETTER_T0 + i * LETTER_GAP;
-    if (t < t0) return null;
-    const a = (t - t0) / LETTER_FALL;
-    if (a < 1) return { dy: -860 * (1 - a * a), rot: (i % 2 ? 7 : -7) * (1 - a), sx: 0.95, sy: 1.07 };
-    const s = t - t0 - LETTER_FALL;
-    const sq = 0.15 * bump(s, 0, 0.11) - 0.05 * bump(s, 0.11, 0.3);
-    const dy = -20 * bump(s, 0.08, 0.3) - 6 * bump(s, 0.3, 0.42);
-    return { dy, rot: 0, sx: 1 + sq * 0.7, sy: 1 - sq };
+  function legMatrix(p, st, bm) {
+    const left = p.name.endsWith('-l');
+    const lift = left ? st.liftL : st.liftR;
+    return rotAbout(bm, p.pivot, (left ? -1 : 1) * lift * 0.3).translate(0, -lift);
   }
-  function popState(name, t) {
-    if (name === 'games') {
-      const sc = track(t, [[6.0, 0], [6.28, 1.14, 'out'], [6.44, 1]]);
-      return sc > 0.001 ? { sc, alpha: 1 } : null;
+  function headMatrix(b, st, body) {
+    return rotAbout(DOMMatrix.fromMatrix(body).translate(0, st.head.dy), P[PRE[b] + '-head'].pivot, st.head.rot);
+  }
+  // the raised-arm drawing at the outer (natural) or inner (mirrored) shoulder;
+  // `lower` (deg) swings it down toward hanging, `rot` adds the wave / reach
+  function upArmMatrix(b, body, inner, lower, rot) {
+    const [px, py] = P[PRE[b] + '-arm-up'].pivot;
+    const side = inner ? -OUT_SIGN[b] : OUT_SIGN[b];
+    const m = DOMMatrix.fromMatrix(body);
+    if (inner) return m.translate(MIRROR_C[b] - px, py).rotate(side * lower + rot).scale(-1, 1).translate(-px, -py);
+    return m.translate(px, py).rotate(side * lower + rot).translate(-px, -py);
+  }
+
+  // ------------------------------------------------------------------ drawing
+  const imgs = {};
+  function put(name, m, alpha = 1) {
+    const p = P[name] || LP[name];
+    const base = ctx.getTransform();
+    ctx.setTransform(base.multiply(m));
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(imgs[name], p.x, p.y);
+    ctx.globalAlpha = 1;
+    ctx.setTransform(base);
+  }
+  function withM(m, fn) {
+    const base = ctx.getTransform();
+    ctx.setTransform(base.multiply(m));
+    fn();
+    ctx.setTransform(base);
+  }
+
+  // an arm is one of two drawings, lowered or raised; they swap mid-swing
+  function drawArm(b, st, body, inner) {
+    const a = inner ? st.armIn : st.armOut;
+    const downName = PRE[b] + '-arm-out';            // the inner arm is the outer one, mirrored
+    const side = inner ? -OUT_SIGN[b] : OUT_SIGN[b];
+    if (a.up < 0.5) {
+      const outSwing = a.up * 2 * 55;                // lowered arm swings out as it starts to rise
+      const [px, py] = P[downName].pivot, ang = side * outSwing + a.rot;
+      const m = DOMMatrix.fromMatrix(body);
+      put(downName, inner ? m.translate(MIRROR_C[b] - px, py).rotate(ang).scale(-1, 1).translate(-px, -py)
+                          : m.translate(px, py).rotate(ang).translate(-px, -py));
+    } else {
+      const lower = (1 - a.up) * 2 * 70;             // raised drawing comes in 70° low, ends at 0
+      put(PRE[b] + '-arm-up', upArmMatrix(b, body, inner, lower, a.rot));
     }
-    const sc = track(t, [[6.22, 0.4], [6.52, 1.06, 'out'], [6.68, 1]]);
-    const alpha = track(t, [[6.22, 0], [6.38, 1]]);
-    return alpha > 0.001 ? { sc, alpha } : null;
   }
 
-  // ------------------------------------------------------------------ effects
-  let HIT_POINT = [707, 180];
+  function drawFace(b, st, hm) {
+    const f = FACE[b], pre = PRE[b];
+    withM(hm, () => {
+      f.eyes.forEach((e, i) => {
+        const ip = P[e.iris];
+        ctx.save();
+        ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(imgs[e.iris], ip.x + st.lx, ip.y + st.ly);
+        ctx.restore();
+        drawLid(b, e, Math.max(st.blink, st.happy), st.happy);
+      });
+      const closed = 1 - st.open;
+      if (closed > 0.01) {
+        put(pre + '-mouth-closed', new DOMMatrix(), closed);
+        drawMouthLine(b, st.smile, closed);
+      }
+    });
+  }
+
+  // lids are painted on a small offscreen canvas, then given a feathered elliptical edge
+  const lidCv = document.createElement('canvas'), lidCtx = lidCv.getContext('2d');
+  function drawLid(b, e, amt, happy) {
+    if (amt < 0.02) return;
+    const c1 = e.lid, c2 = e.lid2;
+    const rx = e.rx + 4.5, ry = e.ry + 4.5;
+    const top = e.cy - ry, bot = e.cy + ry;
+    const lash = LASH[b];
+    const full = amt >= 0.97;
+    const edge = top + (bot - top) * amt, sag = ry * 0.45;
+    const lidEdge = c => {
+      c.moveTo(e.cx + rx + 2, edge - sag * 0.4);
+      c.quadraticCurveTo(e.cx, edge + sag, e.cx - rx - 2, edge - sag * 0.4);
+    };
+    const m = ctx.getTransform(), k = Math.max(1, Math.hypot(m.a, m.b));
+    const pad = 8, x0 = e.cx - rx - pad, y0 = top - pad, W = (rx + pad) * 2, H = (ry + pad) * 2;
+    const pw = Math.ceil(W * k), ph = Math.ceil(H * k);
+    if (lidCv.width < pw) lidCv.width = pw;
+    if (lidCv.height < ph) lidCv.height = ph;
+    const L = lidCtx;
+    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, lidCv.width, lidCv.height);
+    L.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+    const g = L.createLinearGradient(0, top, 0, bot);
+    g.addColorStop(0, rgb(c1)); g.addColorStop(1, rgb(c2.map((v, i) => lerp(c1[i], v, 0.6))));
+    L.fillStyle = g;
+    L.beginPath();
+    if (full) L.rect(x0, y0, W, H);
+    else {
+      L.moveTo(x0, y0); L.lineTo(x0 + W, y0); L.lineTo(e.cx + rx + 2, edge - sag * 0.4);
+      L.quadraticCurveTo(e.cx, edge + sag, e.cx - rx - 2, edge - sag * 0.4); L.closePath();
+    }
+    L.fill();
+    // feathered ellipse: solid over the eye opening, fading out into the fur
+    L.globalCompositeOperation = 'destination-in';
+    L.save(); L.translate(e.cx, e.cy); L.scale(1, ry / rx);
+    const R = rx + 2.5, rg = L.createRadialGradient(0, 0, 0, 0, 0, R);
+    rg.addColorStop(0, '#000'); rg.addColorStop((rx - 3) / R, '#000'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    L.fillStyle = rg; L.fillRect(-R - 4, -R * 2, (R + 4) * 2, R * 4);
+    L.restore();
+    L.globalCompositeOperation = 'source-over';
+    ctx.drawImage(lidCv, 0, 0, pw, ph, x0, y0, pw / k, ph / k);
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (full) {
+      // closed-eye line: a soft "u" for a blink, a happy "∩" when laughing
+      const w = e.rx * 0.95, yb = e.cy + 2;
+      const dip = lerp(e.ry * 0.38, -e.ry * 0.62, happy);
+      ctx.beginPath();
+      ctx.moveTo(e.cx - w, yb - dip * 0.15);
+      ctx.quadraticCurveTo(e.cx, yb + dip, e.cx + w, yb - dip * 0.15);
+      ctx.lineWidth = lerp(3.2, 4.4, happy);
+      if (b === 'panda') {
+        ctx.save(); ctx.translate(0, 1.6); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke(); ctx.restore();
+      }
+      ctx.strokeStyle = rgb(lash); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.ellipse(e.cx, e.cy, rx - 1, ry - 1, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); lidEdge(ctx);
+      ctx.lineWidth = 3; ctx.strokeStyle = rgb(lash); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMouthLine(b, s, alpha) {
+    const M = MOUTH[b];
+    const L = [M.L[0] - 7 * s, M.L[1] - 9 * s], R = [M.R[0] + 7 * s, M.R[1] - 9 * s], C = [M.C[0], M.C[1] + 4 * s];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = rgb(M.col);
+    ctx.lineWidth = M.w * 0.85;
+    ctx.beginPath(); ctx.moveTo(M.ph[0], M.ph[1]); ctx.lineTo(C[0], C[1] - 1); ctx.stroke();
+    ctx.lineWidth = M.w;
+    ctx.beginPath();
+    ctx.moveTo(L[0], L[1]);
+    ctx.quadraticCurveTo(lerp(L[0], C[0], 0.5), C[1] + 3 + 3 * s, C[0], C[1]);
+    ctx.quadraticCurveTo(lerp(C[0], R[0], 0.5), C[1] + 3 + 3 * s, R[0], R[1]);
+    ctx.stroke();
+    if (s > 0.3) {
+      ctx.globalAlpha = alpha * clamp((s - 0.3) / 0.5, 0, 1) * 0.8;
+      ctx.lineWidth = M.w * 0.75;
+      ctx.beginPath(); ctx.moveTo(L[0] + 2, L[1] - 5); ctx.quadraticCurveTo(L[0] - 4, L[1], L[0] + 1, L[1] + 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(R[0] - 2, R[1] - 5); ctx.quadraticCurveTo(R[0] + 4, R[1], R[0] - 1, R[1] + 5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShadow(b, st) {
+    const [fx, fy] = FEET[b];
+    const lift = clamp(-st.dy / 60, 0, 1);
+    ctx.save();
+    ctx.translate(fx + st.dx, fy + 4);
+    ctx.scale(1, 0.14);
+    const r = 175 * (1 - 0.3 * lift);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(76,29,149,${0.24 * (1 - 0.5 * lift)})`);
+    g.addColorStop(1, 'rgba(76,29,149,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBear(b, t) {
+    const st = bearState(b, t), pre = PRE[b];
+    const bm = bearMatrix(b, st);
+    const body = bodyMatrix(b, st, bm);
+    const hm = headMatrix(b, st, body);
+    put(pre + '-leg-l', legMatrix(P[pre + '-leg-l'], st, bm));
+    put(pre + '-leg-r', legMatrix(P[pre + '-leg-r'], st, bm));
+    put(pre + '-torso', body);
+    if (st.armOut.up < 0.5) drawArm(b, st, body, false);
+    if (st.armIn.up < 0.5) drawArm(b, st, body, true);
+    put(pre + '-head', hm);
+    drawFace(b, st, hm);
+    if (st.armOut.up >= 0.5) drawArm(b, st, body, false);
+    if (st.armIn.up >= 0.5) drawArm(b, st, body, true);
+  }
+
+  // ------------------------------------------------------------------ high five effects
+  let HIT_POINT = [480, 520];
   function computeHitPoint() {
-    const pts = ['brown', 'panda'].map(b => {
+    const pts = BEARS.map(b => {
       const st = bearState(b, T_HIT);
-      const p = PARTS.find(q => q.name === b + '-arm');
-      const tip = b === 'brown' ? [526, 214] : [904, 232];
-      return partMatrix(p, b, st, bearMatrix(b, st)).transformPoint(new DOMPoint(...tip));
+      const body = bodyMatrix(b, st, bearMatrix(b, st));
+      const palm = b === 'brown' ? [92, 560] : [850, 600];      // palm centre in the raised drawing
+      return upArmMatrix(b, body, true, 0, st.armIn.rot).transformPoint(new DOMPoint(...palm));
     });
     HIT_POINT = [(pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2];
   }
-  // tiny deterministic random
-  const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-
   function star(cx, cy, r, points, inner, rot) {
     ctx.beginPath();
     for (let i = 0; i < points * 2; i++) {
@@ -242,27 +446,24 @@
     }
     ctx.closePath();
   }
-
   function drawBurst(t) {
     const s = t - T_HIT;
     if (s < 0 || s > 1.4) return;
     const [hx, hy] = HIT_POINT;
     ctx.save();
-    // flash
     if (s < 0.2) {
-      const e = s / 0.2, r = 40 + 170 * E.out(e);
+      const e = s / 0.2, r = 40 + 160 * E.out(e);
       const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
       g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - e)})`);
       g.addColorStop(0.5, `rgba(255,236,150,${0.6 * (1 - e)})`);
       g.addColorStop(1, 'rgba(255,236,150,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
     }
-    // rays
     if (s < 0.42) {
       const e = s / 0.42, n = 14;
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2 + 0.2, w = 0.11 * (1 - e) + 0.02;
-        const r0 = 45 + 150 * E.out(e), r1 = r0 + (90 + 60 * (i % 2)) * (1 - e * 0.6);
+        const r0 = 60 + 140 * E.out(e), r1 = r0 + (80 + 55 * (i % 2)) * (1 - e * 0.6);
         ctx.fillStyle = i % 2 ? BRAND.white : BRAND.yellow;
         ctx.globalAlpha = 1 - e;
         ctx.beginPath();
@@ -272,96 +473,153 @@
         ctx.closePath(); ctx.fill();
       }
     }
-    // ring
     if (s < 0.45) {
       const e = s / 0.45;
       ctx.globalAlpha = 1 - e;
-      ctx.strokeStyle = BRAND.yellow; ctx.lineWidth = 16 * (1 - e) + 1;
-      ctx.beginPath(); ctx.arc(hx, hy, 24 + 210 * E.out(e), 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = BRAND.yellow; ctx.lineWidth = 14 * (1 - e) + 1;
+      ctx.beginPath(); ctx.arc(hx, hy, 40 + 190 * E.out(e), 0, Math.PI * 2); ctx.stroke();
     }
-    // confetti stars
     const cols = [BRAND.yellow, BRAND.pink, BRAND.purple, BRAND.white, BRAND.yellow];
     for (let i = 0; i < 16; i++) {
       const life = 0.85 + 0.45 * rnd(i);
       if (s > life) continue;
       const a = i / 16 * Math.PI * 2 + rnd(i + 40) * 0.5 - Math.PI / 2;
-      const v = 420 + 320 * rnd(i + 80);
-      const x = hx + Math.cos(a) * v * s, y = hy + Math.sin(a) * v * s + 700 * s * s;
+      const v = 380 + 300 * rnd(i + 80);
+      const x = hx + Math.cos(a) * v * s, y = hy + Math.sin(a) * v * s + 650 * s * s;
       ctx.globalAlpha = clamp(1.4 * (1 - s / life), 0, 1);
       ctx.fillStyle = cols[i % cols.length];
       ctx.strokeStyle = 'rgba(76,29,149,.35)'; ctx.lineWidth = 2;
-      star(x, y, 11 + 10 * rnd(i + 120), 5, 0.5, s * (4 + 6 * rnd(i + 7)) * (i % 2 ? 1 : -1));
+      star(x, y, 10 + 9 * rnd(i + 120), 5, 0.5, s * (4 + 6 * rnd(i + 7)) * (i % 2 ? 1 : -1));
       ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
-
   function drawShout(t) {
     const s = t - (T_HIT + 0.04);
-    if (s < 0 || s > 1.35) return;
-    const sc = track(s, [[0, 0.2], [0.18, 1.18, 'out'], [0.3, 1]]);
-    const alpha = s > 1.05 ? 1 - (s - 1.05) / 0.3 : 1;
+    if (s < 0 || s > 1.25) return;
+    const sc = track(s, [[0, 0.2], [0.18, 1.15, 'out'], [0.3, 1]]);
+    const alpha = s > 0.95 ? 1 - (s - 0.95) / 0.3 : 1;
     ctx.save();
     ctx.globalAlpha = clamp(alpha, 0, 1);
-    ctx.translate(HIT_POINT[0], HIT_POINT[1] - 225 - 18 * s);
+    ctx.translate(HIT_POINT[0], HIT_POINT[1] - 265 - 16 * s);
     ctx.rotate(-0.06);
     ctx.scale(sc, sc);
-    ctx.font = '900 76px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 18; ctx.strokeStyle = BRAND.deep; ctx.strokeText('HIGH FIVE!', 0, 0);
-    ctx.lineWidth = 7; ctx.strokeStyle = BRAND.white; ctx.strokeText('HIGH FIVE!', 0, 0);
-    const g = ctx.createLinearGradient(0, -34, 0, 34);
+    ctx.font = '900 68px Nunito, "Arial Rounded MT Bold", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 16; ctx.strokeStyle = BRAND.deep; ctx.strokeText('HIGH FIVE!', 0, 0);
+    ctx.lineWidth = 6; ctx.strokeStyle = BRAND.white; ctx.strokeText('HIGH FIVE!', 0, 0);
+    const g = ctx.createLinearGradient(0, -30, 0, 30);
     g.addColorStop(0, '#FFE66D'); g.addColorStop(1, '#FFB627');
     ctx.fillStyle = g; ctx.fillText('HIGH FIVE!', 0, 0);
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------ logo
+  let wordLayer = null, wordCtx = null;
+  function letterState(i, t) {
+    const t0 = T_LOGO + i * LETTER_GAP;
+    if (t < t0) return null;
+    const a = (t - t0) / LETTER_FALL;
+    if (a < 1) return { dy: -900 * (1 - a * a), rot: (i % 2 ? 7 : -7) * (1 - a), sx: 0.95, sy: 1.07 };
+    const s = t - t0 - LETTER_FALL;
+    const sq = 0.15 * bump(s, 0, 0.11) - 0.05 * bump(s, 0.11, 0.3);
+    const dy = -20 * bump(s, 0.08, 0.3) - 6 * bump(s, 0.3, 0.42);
+    return { dy, rot: 0, sx: 1 + sq * 0.7, sy: 1 - sq };
+  }
+  function popState(name, t) {
+    const t0 = landTime(4) + 0.18;
+    if (name === 'games') {
+      const sc = track(t, [[t0, 0], [t0 + 0.28, 1.14, 'out'], [t0 + 0.44, 1]]);
+      return sc > 0.001 ? { sc, alpha: 1 } : null;
+    }
+    const sc = track(t, [[t0 + 0.22, 0.4], [t0 + 0.52, 1.06, 'out'], [t0 + 0.68, 1]]);
+    const alpha = track(t, [[t0 + 0.22, 0], [t0 + 0.38, 1]]);
+    return alpha > 0.001 ? { sc, alpha } : null;
+  }
+  function drawWord(t) {
+    if (NOLOGO || t < T_LOGO) return;
+    const shineAt = t > 7.4 ? (t - 7.4) % 3.6 : -1;
+    const shining = shineAt >= 0 && shineAt < 0.9;
+    const target = shining ? wordCtx : ctx;
+    const restore = ctx.getTransform();
+    const base = restore.multiply(LOGO_M);
+    if (shining) {
+      if (wordLayer.width !== view.cw || wordLayer.height !== view.ch) { wordLayer.width = view.cw; wordLayer.height = view.ch; }
+      wordCtx.setTransform(1, 0, 0, 1, 0, 0);
+      wordCtx.clearRect(0, 0, view.cw, view.ch);
+    }
+    const putL = (name, m, alpha = 1) => {
+      const p = LP[name];
+      target.setTransform(base.multiply(m));
+      target.globalAlpha = alpha;
+      target.drawImage(imgs[name], p.x, p.y);
+      target.globalAlpha = 1;
+    };
+    LETTERS.forEach((name, i) => {
+      const ls = letterState(i, t);
+      if (!ls) return;
+      const [px, py] = LP[name].pivot;
+      putL(name, new DOMMatrix().translate(0, ls.dy).translate(px, py).rotate(ls.rot).scale(ls.sx, ls.sy).translate(-px, -py));
+    });
+    for (const name of ['games', 'pill']) {
+      const ps = popState(name, t);
+      if (!ps) continue;
+      const [px, py] = LP[name].pivot;
+      putL(name, new DOMMatrix().translate(px, py).scale(ps.sc).translate(-px, -py), ps.alpha);
+    }
+    target.setTransform(restore);
+    if (shining) {
+      const u = shineAt / 0.9;
+      wordCtx.setTransform(base);
+      wordCtx.globalCompositeOperation = 'source-atop';
+      const x = lerp(150, 1250, E.io(u));
+      const g = wordCtx.createLinearGradient(x - 120, 200, x + 120, 420);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      wordCtx.fillStyle = g; wordCtx.fillRect(100, 150, 1300, 520);
+      wordCtx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(wordLayer, 0, 0);
+      ctx.setTransform(restore);
+    }
+  }
   function drawDust(t) {
+    if (NOLOGO) return;
     for (let i = 0; i < LETTERS.length; i++) {
       const s = t - landTime(i);
       if (s < 0 || s > 0.5) continue;
-      const p = PARTS.find(q => q.name === LETTERS[i]);
-      const by = p.y + p.h - 6;
-      for (let j = 0; j < 6; j++) {
-        const side = j < 3 ? -1 : 1, k = j % 3;
-        const x0 = side < 0 ? p.x + 10 : p.x + p.w - 10;
-        const x = x0 + side * (30 + 26 * k) * E.out(s / 0.5), y = by - (12 + 10 * k) * E.out(s / 0.5);
-        ctx.globalAlpha = 0.55 * (1 - s / 0.5);
-        ctx.fillStyle = '#d9c6f5';
-        ctx.beginPath(); ctx.arc(x, y, 9 + 9 * (s / 0.5) + 3 * k, 0, Math.PI * 2); ctx.fill();
-      }
+      const p = LP[LETTERS[i]];
+      withM(LOGO_M, () => {
+        const by = p.y + p.h - 6;
+        for (let j = 0; j < 6; j++) {
+          const side = j < 3 ? -1 : 1, k = j % 3;
+          const x0 = side < 0 ? p.x + 10 : p.x + p.w - 10;
+          const x = x0 + side * (30 + 26 * k) * E.out(s / 0.5), y = by - (12 + 10 * k) * E.out(s / 0.5);
+          ctx.globalAlpha = 0.55 * (1 - s / 0.5);
+          ctx.fillStyle = '#d9c6f5';
+          ctx.beginPath(); ctx.arc(x, y, 9 + 9 * (s / 0.5) + 3 * k, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      });
     }
-    ctx.globalAlpha = 1;
   }
-
-  const TWINKLES = [[612, 150, 0.0], [775, 95, 0.55], [700, 215, 1.1], [352, 640, 0.8], [1000, 650, 0.3]];
+  const TWINKLES = [[150, 40, 0.0], [820, 10, 0.55], [480, 330, 1.1], [60, 560, 0.8], [905, 600, 0.3]];
   function drawTwinkles(t) {
-    if (t < 6.4) return;
+    if (t < 7.2) return;
     for (const [x, y, off] of TWINKLES) {
-      const s = Math.pow(Math.max(0, Math.sin(2 * Math.PI * (t - 6.4 - off) / 1.7)), 3);
+      const s = Math.pow(Math.max(0, Math.sin(2 * Math.PI * (t - 7.2 - off) / 1.7)), 3);
       if (s < 0.02) continue;
-      ctx.save();
-      ctx.globalAlpha = s;
-      ctx.fillStyle = BRAND.yellow;
-      star(x, y, 16 * s, 4, 0.28, 0);
-      ctx.fill();
-      ctx.restore();
+      ctx.save(); ctx.globalAlpha = s; ctx.fillStyle = BRAND.yellow;
+      star(x, y, 16 * s, 4, 0.28, 0); ctx.fill(); ctx.restore();
     }
   }
-
-  function drawShadow(b, st) {
-    const [fx, fy] = FEET[b];
-    const lift = clamp(-st.dy / 80, 0, 1);
+  function drawCaption(t) {
+    if (!CAPTION || t < 7.2) return;
     ctx.save();
-    ctx.translate(fx + st.dx, fy + 8);
-    ctx.scale(1, 0.13);
-    const r = 165 * (1 - 0.35 * lift);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, `rgba(76,29,149,${0.26 * (1 - 0.5 * lift)})`);
-    g.addColorStop(1, 'rgba(76,29,149,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = clamp((t - 7.2) / 0.4, 0, 1);
+    ctx.font = '800 44px Nunito, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6b3fb8';
+    ctx.fillText(CAPTION, 480, 1125 - 16 * (1 - ctx.globalAlpha));
     ctx.restore();
   }
 
@@ -386,47 +644,25 @@
   }
 
   // ------------------------------------------------------------------ frame
-  const imgs = {};
-  let wordLayer = null, wordCtx = null;
-
-  function drawPart(p, m) {
-    const c = ctx.getTransform();
-    ctx.setTransform(c.multiply(m));
-    ctx.drawImage(imgs[p.name], p.x, p.y);
-    ctx.setTransform(c);
-  }
-
   function renderAt(t) {
     layout();
     drawBackground(t);
     const { s, ox, oy } = view;
-    // a short camera shake on the high five
     let sx = 0, sy = 0;
     if (t > T_HIT && t < T_HIT + 0.35) {
       const d = Math.pow(1 - (t - T_HIT) / 0.35, 2);
-      sx = Math.sin(t * 91) * 7 * d; sy = Math.cos(t * 77) * 6 * d;
+      sx = Math.sin(t * 91) * 6 * d; sy = Math.cos(t * 77) * 5 * d;
     }
     ctx.setTransform(s, 0, 0, s, ox + sx * s, oy + sy * s);
-
-    const st = { brown: bearState('brown', t), panda: bearState('panda', t) };
-    const bm = { brown: bearMatrix('brown', st.brown), panda: bearMatrix('panda', st.panda) };
-    drawShadow('brown', st.brown);
-    drawShadow('panda', st.panda);
-
-    for (const p of PARTS) {
-      if (p.group === 'word') {
-        if (p.name === LETTERS[0]) drawWord(t);
-        continue;
-      }
-      drawPart(p, partMatrix(p, p.group, st[p.group], bm[p.group]));
-    }
+    BEARS.forEach(b => drawShadow(b, bearState(b, t)));
+    drawWord(t);
     drawDust(t);
+    drawBear('panda', t);
+    drawBear('brown', t);
     drawBurst(t);
     drawShout(t);
     drawTwinkles(t);
     drawCaption(t);
-
-    // loop: fade back to an empty stage
     if (LOOP && t > DUR - 0.45) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const a = (t - (DUR - 0.45)) / 0.45;
@@ -437,72 +673,18 @@
     }
   }
 
-  // letters, "GAMES" and the pill; drawn on their own layer so a shine can sweep across them
-  function drawWord(t) {
-    const shineAt = t > 6.9 ? (t - 6.9) % 4.2 : -1;
-    const shining = shineAt >= 0 && shineAt < 0.9;
-    const target = shining ? wordCtx : ctx;
-    const base = ctx.getTransform();
-    if (shining) {
-      if (wordLayer.width !== view.cw || wordLayer.height !== view.ch) { wordLayer.width = view.cw; wordLayer.height = view.ch; }
-      wordCtx.setTransform(1, 0, 0, 1, 0, 0);
-      wordCtx.clearRect(0, 0, view.cw, view.ch);
-    }
-    const put = (p, m, alpha = 1) => {
-      target.setTransform(base.multiply(m));
-      target.globalAlpha = alpha;
-      target.drawImage(imgs[p.name], p.x, p.y);
-      target.globalAlpha = 1;
-    };
-    LETTERS.forEach((name, i) => {
-      const ls = letterState(i, t);
-      if (!ls) return;
-      const p = PARTS.find(q => q.name === name);
-      const [px, py] = p.pivot;
-      const m = new DOMMatrix().translate(0, ls.dy).translate(px, py).rotate(ls.rot).scale(ls.sx, ls.sy).translate(-px, -py);
-      put(p, m);
-    });
-    for (const name of ['games', 'pill']) {
-      const ps = popState(name, t);
-      if (!ps) continue;
-      const p = PARTS.find(q => q.name === name);
-      const [px, py] = p.pivot;
-      put(p, new DOMMatrix().translate(px, py).scale(ps.sc).translate(-px, -py), ps.alpha);
-    }
-    target.setTransform(base);
-    if (shining) {
-      const u = shineAt / 0.9;
-      wordCtx.setTransform(base);
-      wordCtx.globalCompositeOperation = 'source-atop';
-      const x = lerp(150, 1250, E.io(u));
-      const g = wordCtx.createLinearGradient(x - 120, 200, x + 120, 420);
-      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      wordCtx.fillStyle = g; wordCtx.fillRect(100, 200, 1300, 450);
-      wordCtx.globalCompositeOperation = 'source-over';
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(wordLayer, 0, 0);
-      ctx.setTransform(base);
-    }
-  }
-
-  function drawCaption(t) {
-    if (!CAPTION || t < 6.55) return;
-    ctx.save();
-    ctx.globalAlpha = clamp((t - 6.55) / 0.4, 0, 1);
-    ctx.font = '800 40px Nunito, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#6b3fb8';
-    ctx.fillText(CAPTION, 662, 700 - 18 * (1 - ctx.globalAlpha));
-    ctx.restore();
-  }
-
   // ------------------------------------------------------------------ boot
-  const ready = Promise.all(PARTS.map(p => new Promise((res, rej) => {
+  const load = (name, src) => new Promise((res, rej) => {
     const im = new Image();
-    im.onload = res; im.onerror = () => rej(new Error('could not load ' + p.name));
-    im.src = `parts/${p.name}.${MAN.ext || 'png'}`;
-    imgs[p.name] = im;
-  }))).then(() => (document.fonts ? document.fonts.load('900 76px Nunito').catch(() => {}) : null))
+    im.onload = res; im.onerror = () => rej(new Error('could not load ' + src));
+    im.src = src; imgs[name] = im;
+  });
+  const rigNames = RIG.parts.filter(p => !p.mask).map(p => p.name);
+  const logoNames = [...LETTERS, 'games', 'pill'];
+  const ready = Promise.all([
+    ...rigNames.map(n => load(n, `rig/${n}.webp`)),
+    ...logoNames.map(n => load(n, `parts/${n}.${LOGO.ext || 'png'}`)),
+  ]).then(() => (document.fonts ? document.fonts.load('900 68px Nunito').catch(() => {}) : null))
     .then(() => {
       wordLayer = document.createElement('canvas');
       wordCtx = wordLayer.getContext('2d');
@@ -510,7 +692,7 @@
       computeHitPoint();
     });
 
-  window.SPLASH = { ready, renderAt, duration: DUR, layout };
+  window.SPLASH = { ready, renderAt, duration: DUR, layout, bearState };
   if (RECORD) return;
 
   const hint = document.getElementById('hint');
@@ -524,7 +706,7 @@
     requestAnimationFrame(frame);
   }
   ready.then(() => {
-    if (REDUCED) { renderAt(6.85); addEventListener('resize', () => renderAt(6.85)); return; }
+    if (REDUCED) { renderAt(8.0); addEventListener('resize', () => renderAt(8.0)); return; }
     requestAnimationFrame(frame);
     canvas.addEventListener('click', () => { start = null; hint.classList.remove('show'); });
   });
