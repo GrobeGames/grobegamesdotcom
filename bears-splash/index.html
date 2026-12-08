@@ -292,17 +292,22 @@
     const downName = PRE[b] + '-arm-out';            // the inner arm is the outer one, mirrored
     const side = inner ? -OUT_SIGN[b] : OUT_SIGN[b];
     if (a.up < 0.5) {
-      const outSwing = a.up * 2 * 70;                // lowered arm lifts out to the side as it starts to rise
-      const [px, py] = P[downName].pivot, ang = -side * outSwing + a.rot;
+      const outSwing = a.up * 2 * 75;                // lowered arm lifts out to the side as it starts to rise
+      const [px, py] = P[downName].pivot, ang = -side * outSwing + a.rot;   // pivot: the shoulder joint
       const m = DOMMatrix.fromMatrix(body);
       const am = inner ? m.translate(MIRROR_C[b] - px, py).rotate(ang).scale(-1, 1).translate(-px, -py)
                        : m.translate(px, py).rotate(ang).translate(-px, -py);
-      // at rest the sleeve top melts into the hoodie; once it lifts off the body, fade in the outlined drawing
-      put(downName, am);
-      const crisp = clamp(a.up * 12, 0, 1);
-      if (crisp > 0) put(downName + '-x', am, crisp);
+      // at rest the sleeve top melts into the hoodie; once it lifts off the body, fade in the outlined
+      // drawing, then the full-width upper arm with its rounded shoulder (the drawn arm tapers to a point
+      // at the top, which swung out would read as a thin cone)
+      // (a clean one-frame swap: a crossfade shows the new shoulder as a see-through ghost)
+      if (outSwing < 15) {
+        put(downName, am);
+        const crisp = clamp(a.up * 12, 0, 1);
+        if (crisp > 0) put(downName + '-x', am, crisp);
+      } else put(downName + '-f', am);
     } else {
-      const lower = (1 - a.up) * 2 * 60;             // raised drawing comes in 60° low (out to the side), ends at 0
+      const lower = (1 - a.up) * 2 * 50;             // raised drawing comes in 50° low (out to the side), ends at 0
       const m = upArmMatrix(b, body, inner, lower, a.rot);
       // the paw waves from the wrist; it sits behind the cuff, which hides the joint
       const pw = PRE[b] + '-paw-up';

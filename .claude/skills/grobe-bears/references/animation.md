@@ -35,6 +35,11 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
   from the neck into the arm. The top of the lowered sleeve fades softly into the hoodie (an outlined
   copy, `*-arm-out-x`, fades in once the arm lifts off the body). A raised arm needs the art's fuller
   shoulder, so `*-shoulder-up` appears in the last frames of the lift.
+- **Lifting arm**: the drawn lowered arm tapers to a point at the top (it tucks under the hoodie),
+  so it is only used near rest. From 15° out, the rig swaps in `*-arm-out-f`. That piece's upper arm
+  keeps its full width up to a rounded shoulder, warped from the sleeve's own fabric, and it pivots
+  at the centre of that shoulder. The swap takes one frame, because a crossfade shows the new
+  shoulder as a see-through ghost. The raised drawing then comes in 50° low.
 - **Waving paw**: the raised paw is its own part (`*-paw-up`), cut off at the top of the cuff and
   pivoting at the wrist. Its base runs on down, hidden under the cuff, so tipping it never opens a
   gap. While the arm swings up or down, a solid copy of the sleeve (`*-arm-up-x`) is drawn, so its
@@ -78,7 +83,11 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    - the bears stand a little apart (`HOME` ±105)
    - the framing is wider (`FOCUS`)
    - check the palms still meet at the high five (`palmsAt`)
-10. **Step through the arm frame by frame at 2×**, both lifting and lowering. Look for stray bits of
+10. **Arms keep their thickness at every angle** (owner feedback: "the arms at the elbows get too
+   thin when raising"). A drawing made for one pose can't simply be rotated far from it. Rotated
+   45–70°, the hanging arm's pointed top read as a thin cone. Build a variant for the far poses with
+   a full-width upper arm and a ball-joint shoulder, and pivot at the joint's centre.
+11. **Step through the arm frame by frame at 2×**, both lifting and lowering. Look for stray bits of
    the original drawing riding along with a part: a hood-rim nub (`up_clip`), a sliver of paw outline
    in the shoulder cap. Also look for decorations that land beside a paw and read as a glitch, such
    as the background twinkles.

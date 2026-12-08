@@ -144,8 +144,86 @@ def make_lowered_arm(c, up):
     capline[ox:ox + mw] = oy + cap[0]
     r_cap = np.clip((YY - capline[None, :]) / 12.0, 0, 1)
     soft_a = (soft_a * np.minimum(r_in, r_cap)).astype(np.uint8)
+    # 'full': for an arm lifted well away from the body. The drawn arm tapers to a point at the top (it
+    # tucks under the hoodie), which swung out reads as a thin cone. Here the upper arm keeps its full
+    # width up to a rounded shoulder (a ball joint), warped row by row from the sleeve's own fabric, and
+    # the arm pivots at the centre of that ball.
+    rows_a = np.where((base_a > 128).any(1))[0]
+    y_top = int(rows_a.min())
+    xin = np.full(H, np.nan); xout = np.full(H, np.nan)
+    for y in rows_a:
+        xs = np.where(base_a[y] > 128)[0]
+        if len(xs): xin[y], xout[y] = (xs.max(), xs.min()) if left else (xs.min(), xs.max())
+    upper = np.arange(y_top, y_top + int(0.6 * (rows_a.max() - y_top)))
+    o_up = xout[upper]
+    o_ext = np.nanmin(o_up) if left else np.nanmax(o_up)
+    y_b = int(upper[np.nanargmin(o_up) if left else np.nanargmax(o_up)])   # the elbow's widest row: no crease dips below the new edge
+    x_t = float(xout[y_b])
+    x_i = float(np.nanmedian(xin[y_top + 12:y_b]))
+    r = abs(x_i - x_t) / 2; cxb = (x_i + x_t) / 2
+    jy = y_top + r - 10
+    full_rgb, full_a = base_rgb.copy(), base_a.copy()
+    t_top = int(np.floor(jy - r))
+    # per row: where the fabric starts inside the drawn outer outline (first non-dark pixel), smoothed
+    lum_b = base_rgb.astype(np.float32).mean(2)
+    s_out = np.full(H, np.nan)
+    for y in rows_a:
+        xs = np.where(base_a[y] > 200)[0]
+        if not len(xs): continue
+        seq = xs[::-1] if not left else xs
+        lit_ = [x for x in seq if lum_b[y, x] > 75]
+        if lit_: s_out[y] = lit_[0] + (1 if left else -1)
+    def smooth(v, k=9):
+        ok = ~np.isnan(v); out_ = v.copy()
+        idx = np.where(ok)[0]
+        out_[idx] = np.convolve(np.pad(v[idx], k // 2, mode='edge'), np.ones(k) / k, mode='valid')
+        return out_
+    s_out_s, xin_s = smooth(s_out), smooth(xin)
+    # sample only from where the sleeve is already fairly wide, so the fabric is not smeared sideways
+    wid = np.abs(xin_s - s_out_s)
+    y_s0 = int(upper[np.where(wid[upper] >= 0.62 * np.nanmax(wid[upper]))[0][0]])
+    for y in range(t_top, y_b + 1):
+        if y < jy:
+            hw = np.sqrt(max(r * r - (jy - y) ** 2, 0))
+            t0, t1 = cxb - hw, cxb + hw
+        else:
+            t0, t1 = (x_t, xin_s[y]) if left else (xin_s[y], x_t)
+        if not (t1 - t0 >= 1): continue
+        sy = y_s0 + (y - t_top) * (y_b - y_s0) / float(y_b - t_top)
+        y0_ = int(np.floor(sy)); fy = sy - y0_
+        xs_t = np.arange(int(np.floor(t0)), int(np.ceil(t1)) + 1)
+        acc = np.zeros((len(xs_t), 3), np.float32)
+        for yy_, wy in ((y0_, 1 - fy), (min(y0_ + 1, y_b), fy)):
+            s0, s1 = (s_out_s[yy_], xin_s[yy_]) if left else (xin_s[yy_], s_out_s[yy_])
+            src = np.clip(s0 + (xs_t - t0) * (s1 - s0) / (t1 - t0), min(s0, s1), max(s0, s1))
+            x0_ = np.floor(src).astype(int); fx = (src - x0_)[:, None]
+            row = base_rgb[yy_].astype(np.float32)
+            acc += wy * (row[x0_] * (1 - fx) + row[np.minimum(x0_ + 1, W - 1)] * fx)
+        full_a[y] = 0                                   # the drawn wedge's tip must not poke out past the new shape
+        full_rgb[y, xs_t] = acc.clip(0, 255).astype(np.uint8)
+        cov = np.clip(np.minimum(xs_t - t0 + 0.5, t1 - xs_t + 0.5), 0, 1)
+        full_a[y, xs_t] = (255 * cov).astype(np.uint8)
+    warped = (YY >= t_top) & (YY < y_b - 4)
+    blur = cv2.GaussianBlur(full_rgb, (5, 5), 0)
+    full_rgb = np.where(warped[..., None], blur, full_rgb).astype(np.uint8)
+    inset = 1.0
+    fpts = []
+    # outer side: follow the drawn edge up from below the elbow, easing onto the straight new edge
+    for y in range(y_b + 22, int(jy), -3):
+        xe = x_t if y <= y_b else float(xout[y]) if not np.isnan(xout[y]) else x_t
+        e = np.clip((y - y_b) / 22.0, 0, 1)
+        xe = x_t + (xe - x_t) * e
+        fpts.append((xe + inset if left else xe - inset, y))
+    angs = np.linspace(np.pi, 2 * np.pi, 24) if left else np.linspace(0, -np.pi, 24)
+    for th in angs:
+        fpts.append((cxb + (r - inset) * np.cos(th), jy + (r - inset) * np.sin(th)))
+    fpts += [(q[0], q[1]) for q in crease_pts if q[1] > jy + 4]
+    fl = full_a > 40
+    full_a[~fl] = 0
+    outline(full_rgb, full_a, fpts, 3.2); full_a[~fl] = 0
     return dict(soft_rgb=soft_rgb, soft_a=soft_a, crisp_rgb=crisp_rgb, crisp_a=crisp_a,
-                base_a=base_a, left=left, pivot=(ax, ay + 18))
+                full_rgb=full_rgb, full_a=full_a,
+                base_a=base_a, left=left, pivot=(float(cxb), float(jy)))
 
 
 # hips: never wider than the bottom of the hoodie, so the arms (or, with an arm up, the hoodie side)
@@ -380,6 +458,7 @@ for name, c in CFG.items():
 
     export(f'{pre}-arm-out', arm['soft_rgb'], arm['soft_a'], arm['pivot'], 31, name)
     export(f'{pre}-arm-out-x', arm['crisp_rgb'], arm['crisp_a'], arm['pivot'], 31, name)
+    export(f'{pre}-arm-out-f', arm['full_rgb'], arm['full_a'], arm['pivot'], 31, name)
 
     # ---------------- head + face ----------------
     hd = m['head']
