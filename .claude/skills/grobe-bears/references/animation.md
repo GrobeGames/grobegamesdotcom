@@ -60,7 +60,13 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    feedback). A band of hood past the top of the arm, plus the sleeve's hard top edge, read as a
    backpack and its straps, so the shoulder line is the sleeve's own edge. The hips are trimmed to
    the hoodie's width, so no fur bulges past the paws, or past the hoodie side when an arm is up.
-6. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
+6. **Keep every movement natural** (owner feedback). No squash-and-stretch: the bears never grow,
+   shrink or "pop" in size. No hops, no sliding feet once they stop, no head jitter. Arms lift out to
+   the side, never across the body. Use small leans (2–4°), a gentle chuckle, soft knee dips, slow
+   breathing, smiles, blinks and looking around instead.
+7. **Papa's chest G stays visible.** His right arm sits slightly wide (`MIRROR_C` 642) and the inside
+   of his upper sleeves is slimmed (`crease_trim` in `stageC.py`) so the sleeve doesn't cover the G.
+8. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
    a laugh after the high five made the biggest difference.
 
 ## Ideas this rig can do next

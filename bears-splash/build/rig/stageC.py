@@ -54,9 +54,9 @@ def lin_match(src_px, dst_px):
     return s_m, s_s, d_m, d_s
 
 CFG = {
-  'brown': dict(id=1, pre='b', mirror_c=628, side_outer=-1, leg_piv=[(222, 905), (378, 905)], head_piv=(330, 640),
+  'brown': dict(id=1, pre='b', mirror_c=642, side_outer=-1, leg_piv=[(222, 905), (378, 905)], head_piv=(330, 640),
                 torso_piv=(300, 1046), up_piv=(168, 688), dn_in_piv=(447, 640), dn_out_anchor=(163, 590),
-                ms='ms-arm-papa.png', ms_scale=1.30, ms_side='left',
+                ms='ms-arm-papa.png', ms_scale=1.30, ms_side='left', crease_trim=10, trim_rows=(744, 784),
                 eyes=[(290.5, 482.5, 16.5, 18.5), (375.0, 482.0, 13.5, 18.0)], mouth_win=(272, 536, 404, 612), nose_bottom=548,
                 lid_fur_dy=-16, iris_recolor=False),
   'panda': dict(id=2, pre='p', mirror_c=1290, side_outer=1, leg_piv=[(585, 908), (728, 908)], head_piv=(630, 662),
@@ -93,17 +93,31 @@ def make_lowered_arm(c, up):
     f = np.clip(xx / (mw - 1), 0, 1) if left else np.clip(1 - xx / (mw - 1), 0, 1)
     cap = 34 * sc * f ** 1.7
     ma = np.where(yy >= cap, ma, 0)
-    base_rgb = np.zeros((H, W, 3), np.uint8); base_a = np.zeros((H, W), np.uint8)
     ax, ay = c['dn_out_anchor']
     ox = int(round(ax - (mw * 0.30 if left else mw * 0.70))); oy = int(round(ay - 6))
+    ma0 = ma.copy()
+    # optionally slim the straight-cut inner side of the upper sleeve (Papa: so his chest G shows),
+    # easing back to full width at the cuff
+    trim = c.get('crease_trim', 0)
+    if trim:
+        y1, y2 = c['trim_rows']
+        tr = trim * np.clip((y2 - (oy + yy)) / float(y2 - y1), 0, 1)
+        col = np.where((ma > 0).any(0))[0]
+        edge0 = col.max() if left else col.min()
+        trim_m = (xx > edge0 - tr) if left else (xx < edge0 + tr)
+        ma = np.where(trim_m, 0, ma)
+    base_rgb = np.zeros((H, W, 3), np.uint8); base_a = np.zeros((H, W), np.uint8)
     base_rgb[oy:oy + mh, ox:ox + mw] = mr[..., :3].astype(np.uint8)
     base_a[oy:oy + mh, ox:ox + mw] = ma.astype(np.uint8)
     pts = [(ox + X, oy + cap[0, X] + 1) for X in range(mw) if ma[:, X].max() > 0]
     if not left: pts = pts[::-1]
-    col_has = np.where((ma > 0).any(0))[0]
+    col_has = np.where((ma0 > 0).any(0))[0]
     cx_edge = col_has.max() if left else col_has.min()
-    rows = np.where(ma[:, cx_edge] > 0)[0]
-    crease_pts = [(ox + cx_edge + (-0.8 if left else 0.8), oy + y) for y in range(int(cap[0, cx_edge]), int(rows.max()) if len(rows) else mh, 4)]
+    rows = np.where(ma0[:, cx_edge] > 0)[0]
+    crease_pts = []
+    for y in range(int(cap[0, cx_edge]), int(rows.max()) if len(rows) else mh, 4):
+        xs = np.where(ma[y] > 0)[0]
+        if len(xs): crease_pts.append((ox + (xs.max() - 0.8 if left else xs.min() + 0.8), oy + y))
     lit = base_a > 0
     # crisp
     crisp_rgb, crisp_a = base_rgb.copy(), base_a.copy()

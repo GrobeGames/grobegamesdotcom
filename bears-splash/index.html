@@ -107,7 +107,7 @@
   const FEET = { brown: [300, 1046], panda: [660, 1046] };
   const HOME = { brown: -125, panda: 125 };          // where each bear stands (dx from the source picture)
   const TOWARD = { brown: 1, panda: -1 };
-  const MIRROR_C = { brown: 628, panda: 1290 };       // mirror axis that moves the raised arm to the inner shoulder
+  const MIRROR_C = { brown: 642, panda: 1290 };       // mirror axis for the inner arm (Papa's sits a little wide so his G shows)
   const OUT_SIGN = { brown: -1, panda: 1 };           // screen direction of each bear's outer side
   const STRIDE = 200;
   // the logo sits above the bears: logo px -> rig px
@@ -141,8 +141,7 @@
   }
   function dxOf(b, t) {
     const s = uStart(b) + HOME[b], h = HOME[b], tw = TOWARD[b];
-    return track(t, [[0, s], [T_STOP, h, 'out2'],
-      [3.5, h], [3.82, h - tw * 14], [T_HIT, h + tw * 10, 'in'], [4.3, h, 'out']]);
+    return track(t, [[0, s], [T_STOP, h, 'out2']]);     // feet stay planted once they arrive (no sliding)
   }
 
   function bearState(b, t) {
@@ -162,13 +161,13 @@
       const s = Math.sin(phi);
       st.liftL = Math.max(0, s) * 16 * amp;
       st.liftR = Math.max(0, -s) * 16 * amp;
-      st.bob = -Math.abs(s) * 8 * amp;
-      st.sway = s * 2.6 * amp;
-      st.k += (1 - Math.abs(s)) * 0.014 * amp;
+      st.bob = -Math.abs(s) * 5 * amp;
+      st.sway = s * 1.8 * amp;
       swing = s * 9 * amp;
-      st.head.rot = -s * 1.6 * amp;
+      st.head.rot = -s * 1.2 * amp;
     }
-    st.k += 0.03 * bump(t, T_STOP - 0.05, T_STOP + 0.25);     // settle after stopping
+    st.bob += 3 * bump(t, T_STOP - 0.05, T_STOP + 0.35);      // settle onto both feet after stopping
+    // no squash-and-stretch anywhere: the bears never change size (it read as an unnatural 'pop')
     st.armOut.rot = -swing; st.armIn.rot = swing;
 
     // ---- notice each other, smile
@@ -178,33 +177,32 @@
     st.lean += 1.2 * look;
     st.smile = track(t, [[2.95 + ph, 0], [3.4 + ph, 1]]);
     st.open = track(t, [[3.45 + ph * 0.5, 0], [3.56 + ph * 0.5, 1, 'in']]);
-    st.head.dy -= 6 * bump(t, 3.45 + ph * 0.5, 3.75 + ph * 0.5);
+    st.head.dy -= 3 * bump(t, 3.45 + ph * 0.5, 3.8 + ph * 0.5);
 
     // ---- high five: inner arm up, lean back, swing in, laugh
-    const inUp = track(t, [[3.5, 0], [3.72, 1, 'out'], [4.62, 1], [4.86, 0, 'in']]);
+    const inUp = track(t, [[3.45, 0], [3.75, 1, 'out'], [4.6, 1], [4.95, 0, 'io']]);
     st.armIn.up = inUp;
     if (inUp >= 0.5) st.armIn.rot += track(t, [[3.72, 0], [3.86, -9], [T_HIT, 8, 'in'], [4.25, 0, 'out']]) * tw * -1;
-    st.lean += track(t, [[3.5, 0], [3.85, -5], [T_HIT, 6, 'in'], [4.3, 0, 'out']]);
-    st.k += track(t, [[3.6, 0], [3.86, 0.03], [3.98, -0.025, 'in'], [4.05, 0.05, 'out2'], [4.35, 0, 'back']]);
-    const laugh = track(t, [[T_HIT + 0.04, 0], [T_HIT + 0.1, 1, 'out'], [4.85, 1], [5.0, 0]]);
+    st.lean += track(t, [[3.45, 0], [3.85, -2], [T_HIT, 4, 'in'], [4.45, 0, 'io']]);
+    // a happy chuckle: eyes squeeze, head tips back a little, shoulders bounce gently
+    const laugh = track(t, [[T_HIT + 0.04, 0], [T_HIT + 0.16, 1, 'out'], [4.75, 1], [5.05, 0]]);
     st.happy = laugh;
-    st.head.rot += -2.5 * tw * laugh + Math.sin(t * 52) * 1.6 * laugh;
-    st.head.dy += -4 * laugh;
-    // a happy hop together after the slap
-    const hop = (t - 4.95) / 0.42;
-    if (hop > 0 && hop < 1) { st.dy -= 46 * 4 * hop * (1 - hop); st.k -= 0.04 * Math.sin(Math.PI * hop); }
-    st.k += 0.05 * bump(t, 4.85, 4.95) + 0.06 * bump(t, 5.37, 5.55);
+    st.head.rot += -2 * tw * laugh;
+    st.head.dy += -2 * laugh;
+    st.bob += -1.6 * Math.abs(Math.sin(2 * Math.PI * 2.4 * (t - T_HIT))) * laugh;
+    // then turn to the camera, still smiling, with a little head tilt
+    const pose = track(t, [[4.9, 0], [5.4, 1, 'io'], [6.6, 1], [7.0, 0, 'io']]);
+    st.head.rot += -2.2 * tw * pose;
 
-    // ---- logo: look up as the letters drop, a little flinch on each landing
+    // ---- logo: look up as the letters drop
     const up = NOLOGO ? 0 : track(t, [[5.15, 0], [5.35, 1, 'out'], [6.25, 1], [6.55, 0]]);
     st.ly -= 4 * up;
     st.head.dy += -3 * up;
-    if (!NOLOGO) for (let i = 0; i < 5; i++) st.k += 0.012 * bump(t, landTime(i), landTime(i) + 0.14);
 
     // ---- wave at the camera with the outer arm
-    const outUp = track(t, [[T_WAVE - 0.25 + ph, 0], [T_WAVE + ph, 1, 'out'], [8.55 + ph, 1], [8.85 + ph, 0, 'in']]);
+    const outUp = track(t, [[T_WAVE - 0.35 + ph, 0], [T_WAVE + ph, 1, 'out'], [8.5 + ph, 1], [8.9 + ph, 0, 'io']]);
     st.armOut.up = outUp;
-    if (outUp >= 0.5) st.armOut.rot = 10 * Math.sin(2 * Math.PI * 2.2 * (t - T_WAVE - ph)) * clamp((t - T_WAVE - ph) / 0.2, 0, 1) * clamp((8.6 + ph - t) / 0.2, 0, 1);
+    if (outUp >= 0.5) st.armOut.rot = 11 * Math.sin(2 * Math.PI * 1.7 * (t - T_WAVE - ph)) * clamp((t - T_WAVE - ph) / 0.3, 0, 1) * clamp((8.55 + ph - t) / 0.3, 0, 1);
 
     // ---- blinks (deterministic) and a glance in the idle
     const blinks = b === 'brown' ? [2.45, 6.75, 8.95, 10.3] : [2.52, 6.85, 9.4, 10.7];
@@ -214,7 +212,7 @@
     st.head.rot += 1.5 * tw * glance;
 
     // ---- idle breathing once everything has settled
-    if (t > 7) st.breath = 0.006 * Math.sin(2 * Math.PI * (t - 7) / 2.6 + (b === 'panda' ? 1.7 : 0));
+    if (t > T_STOP) st.breath = 0.005 * Math.sin(2 * Math.PI * (t - T_STOP) / 2.8 + (b === 'panda' ? 1.7 : 0));
     return st;
   }
 
@@ -287,8 +285,8 @@
     const downName = PRE[b] + '-arm-out';            // the inner arm is the outer one, mirrored
     const side = inner ? -OUT_SIGN[b] : OUT_SIGN[b];
     if (a.up < 0.5) {
-      const outSwing = a.up * 2 * 55;                // lowered arm swings out as it starts to rise
-      const [px, py] = P[downName].pivot, ang = side * outSwing + a.rot;
+      const outSwing = a.up * 2 * 70;                // lowered arm lifts out to the side as it starts to rise
+      const [px, py] = P[downName].pivot, ang = -side * outSwing + a.rot;
       const m = DOMMatrix.fromMatrix(body);
       const am = inner ? m.translate(MIRROR_C[b] - px, py).rotate(ang).scale(-1, 1).translate(-px, -py)
                        : m.translate(px, py).rotate(ang).translate(-px, -py);
@@ -297,7 +295,7 @@
       const crisp = clamp(a.up * 12, 0, 1);
       if (crisp > 0) put(downName + '-x', am, crisp);
     } else {
-      const lower = (1 - a.up) * 2 * 70;             // raised drawing comes in 70° low, ends at 0
+      const lower = (1 - a.up) * 2 * 60;             // raised drawing comes in 60° low (out to the side), ends at 0
       put(PRE[b] + '-arm-up', upArmMatrix(b, body, inner, lower, a.rot));
     }
   }
