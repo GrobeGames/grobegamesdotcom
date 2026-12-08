@@ -1,0 +1,324 @@
+"""Stage C: bake rig parts for both bears from waving-hello + model-sheet arms.
+usage: stageC.py <workdir> <outdir>"""
+import sys, json, numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFilter
+WK, OUT = sys.argv[1], sys.argv[2]
+cutI = Image.open(WK + '/cut.png')
+cut = np.array(cutI).astype(np.int16)
+owner = np.load(WK + '/owner.npy')
+M = np.load(WK + '/masks.npy', allow_pickle=True).item()
+H, W = owner.shape
+RGB = cut[..., :3].astype(np.uint8)
+ALPHA = cut[..., 3].astype(np.uint8)
+_holes = (ALPHA < 128).astype(np.uint8) * 255
+RGB = cv2.inpaint(RGB, _holes, 5, cv2.INPAINT_TELEA)   # bleed edge colours outward (alpha is unchanged)
+R, G, B = cut[..., 0], cut[..., 1], cut[..., 2]
+lum = (R * 30 + G * 59 + B * 11) // 100
+mxc, mnc = cut[..., :3].max(2), cut[..., :3].min(2)
+sat = mxc - mnc
+purple = (B > G + 40) & (R > G + 5)
+YY, XX = np.mgrid[0:H, 0:W]
+K = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+dil = lambda m, r: cv2.dilate(m.astype(np.uint8), K(r)).astype(bool)
+ero = lambda m, r: cv2.erode(m.astype(np.uint8), K(r)).astype(bool)
+
+def telea(rgb, fill, radius=7):
+    return cv2.inpaint(rgb, fill.astype(np.uint8) * 255, radius, cv2.INPAINT_TELEA)
+
+def outline(rgb, a, pts, width=3.0, color=(22, 8, 30)):
+    S = 4
+    layer = Image.new('L', (W * S, H * S), 0)
+    ImageDraw.Draw(layer).line([(x * S, y * S) for x, y in pts], fill=255, width=int(width * S), joint='curve')
+    cov = np.array(layer.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    for c in range(3):
+        rgb[..., c] = (rgb[..., c] * (1 - cov) + color[c] * cov).astype(np.uint8)
+    on = cov > 0.03
+    a[on] = np.maximum(a[on], (cov[on] * 255).astype(np.uint8))
+
+parts, faces = [], {}
+def export(name, rgb, a, pivot, z, group, attach=None, extra=None):
+    ys, xs = np.where(a > 0)
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    im = Image.fromarray(np.dstack([rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]]), 'RGBA')
+    im.save(f'{OUT}/{name}.png')
+    im.save(f'{OUT}/{name}.webp', 'WEBP', quality=90, alpha_quality=100, method=6)
+    p = dict(name=name, x=int(x0), y=int(y0), w=int(x1 - x0), h=int(y1 - y0), pivot=[float(pivot[0]), float(pivot[1])], z=z, group=group)
+    if attach: p['attach'] = attach
+    if extra: p.update(extra)
+    parts.append(p)
+
+def lin_match(src_px, dst_px):
+    """per-channel mean/std transfer coefficients"""
+    s_m, s_s = src_px.mean(0), src_px.std(0) + 1e-3
+    d_m, d_s = dst_px.mean(0), dst_px.std(0) + 1e-3
+    return s_m, s_s, d_m, d_s
+
+CFG = {
+  'brown': dict(id=1, pre='b', mirror_c=628, side_outer=-1, leg_piv=[(222, 905), (378, 905)], head_piv=(330, 640),
+                torso_piv=(300, 1046), up_piv=(168, 688), dn_in_piv=(447, 640), dn_out_anchor=(163, 590),
+                ms='ms-arm-papa.png', ms_scale=1.30, ms_side='left',
+                eyes=[(290.5, 482.5, 16.5, 18.5), (375.0, 482.0, 13.5, 18.0)], mouth_win=(272, 536, 404, 612), nose_bottom=548,
+                lid_fur_dy=-16, iris_recolor=False),
+  'panda': dict(id=2, pre='p', mirror_c=1290, side_outer=1, leg_piv=[(585, 908), (728, 908)], head_piv=(630, 662),
+                torso_piv=(660, 1046), up_piv=(783, 700), dn_in_piv=(508, 652), dn_out_anchor=(788, 604),
+                ms='ms-arm-panda.png', ms_scale=1.36, ms_side='right',
+                eyes=[(577.0, 510.5, 15.5, 17.5), (663.0, 511.0, 19.0, 19.0)], mouth_win=(578, 558, 700, 632), nose_bottom=566,
+                lid_fur_dy=0, iris_recolor=False),
+}
+
+for name, c in CFG.items():
+    m = M[name]; me = owner == c['id']; pre = c['pre']
+    # ---------------- legs ----------------
+    bottom = m['bottom']
+    for i, (key, piv) in enumerate(zip(('legL', 'legR'), c['leg_piv'])):
+        leg = m[key]
+        xs = np.where(leg.any(0))[0]
+        ext = me & (XX >= xs.min()) & (XX <= xs.max()) & (YY >= bottom[None, :] - 30) & (YY <= bottom[None, :] + 1)
+        ext &= ~m['arm_dn'] & ~m['arm_up']
+        # split ext between legs at the split column
+        split = 303 if name == 'brown' else 652
+        ext &= (XX < split) if key == 'legL' else (XX >= split)
+        reg = leg | ext
+        rgb = RGB.copy()
+        bad = reg & (purple | (lum < 45) & ext)        # hoodie pixels in the hidden top
+        rgb = telea(rgb, bad & ext, 9)
+        a = np.where(reg, ALPHA, 0).astype(np.uint8)
+        a[ext] = 255
+        export(f'{pre}-leg-{"l" if key == "legL" else "r"}', rgb, a, piv, 10 + i, name)
+
+    # ---------------- torso ----------------
+    t = m['torso'].copy()
+    rgb = RGB.copy(); a = np.where(t, ALPHA, 0).astype(np.uint8)
+    # keep the neck/chin fur under the head so small head tilts show fur, not holes
+    neck = m['head'] & (YY >= (548 if name == 'brown' else 566))
+    a[neck] = ALPHA[neck]
+    # (a) outer shoulder seam: purple under the raised arm's root
+    seam = m['arm_up'] & dil(t, 16) & (YY > 560)
+    rgb = np.where(seam[..., None], telea(rgb, seam, 9), rgb)
+    a[seam] = 255
+    # (b) outer shoulder silhouette: follow the hood's own outline, then meet the lowered arm
+    if name == 'brown':
+        sh = [(190, 551), (176, 558), (166, 566), (159, 572), (155, 578), (153, 586), (153, 598), (154, 606), (152, 614), (149, 622),
+              (147, 640), (146, 680), (146.5, 705), (149, 725), (153, 742), (157, 758), (158.5, 772)]
+    else:
+        sh = [(752, 556), (766, 563), (777, 572), (783, 588), (787, 598), (789, 610), (789, 624), (790, 634), (793, 644), (796, 656),
+              (799, 675), (801, 695), (800, 715), (797, 735), (793, 755), (791, 775)]
+    sx = np.interp(np.arange(H), [q[1] for q in sh], [q[0] for q in sh])
+    yr = (YY >= sh[0][1]) & (YY <= sh[-1][1])
+    dist = (XX - sx[:, None]) * (1 if name == 'brown' else -1)        # >0 inside the body
+    outside = yr & (dist < -1.0)
+    a[outside] = 0
+    shade = yr & (dist >= 0) & (dist < 12) & (a > 0)
+    k = 1 - 0.16 * np.clip(1 - dist / 12, 0, 1)
+    rgb[shade] = (rgb[shade] * k[shade][:, None]).astype(np.uint8)
+    outline(rgb, a, sh, 3.0)
+    a[outside & ~dil(~outside, 2)] = 0
+    # drop stray slivers left from the raised arm
+    n, lab, stats, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), connectivity=8)
+    if n > 2:
+        big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        a[lab != big] = 0
+    # (c) inner side behind the lowered inner arm: mirror the cleaned outer side
+    dn = m['arm_dn']
+    mc = c['mirror_c']
+    src_x = np.clip(mc - XX, 0, W - 1)
+    o_rgb, o_a = rgb.copy(), a.copy()
+    head_d = dil(m['head'], 3)
+    src_ok = (o_a[YY, src_x] > 0) & ~head_d[YY, src_x]
+    mir_rgb = o_rgb[YY, src_x]
+    # the whole inner side past the old arm crease (eats the crease outline, continues down past the hem)
+    crs = m['crease']
+    cx_ = np.interp(np.arange(H), [q[1] for q in crs], [q[0] for q in crs])
+    beyond = (XX > cx_[:, None] - 15) if name == 'brown' else (XX < cx_[:, None] + 15)
+    hy0_ = 545 if name == 'brown' else 562
+    head_kept = m['head'] & ((YY <= hy0_) | dil(ero(m['head'] & ~purple, 3), 4))   # what the head part really keeps
+    reg = dn | (beyond & (YY >= 548) & (YY <= 1000) & ~head_kept)
+    # blend across the seam with the original so the mirrored half doesn't show a hard edge
+    tb = np.clip(((XX - (cx_[:, None] - 15)) if name == 'brown' else ((cx_[:, None] + 15) - XX)) / 9.0, 0, 1)
+    both = reg & src_ok & (o_a > 0)
+    blend = (o_rgb * (1 - tb[..., None]) + mir_rgb * tb[..., None]).astype(np.uint8)
+    rgb[reg] = mir_rgb[reg]
+    rgb[both] = blend[both]
+    a[reg] = np.where(src_ok, o_a[YY, src_x], 0)[reg]
+    msx = mc - sx                                           # the outer silhouette, mirrored to the inner side
+    inside_m = (XX < msx[:, None] - 1) if name == 'brown' else (XX > msx[:, None] + 1)
+    hole = reg & ~src_ok & (YY < 762) & (inside_m | ~yr) & ((o_a > 0) | m['arm_dn'])
+    rgb = np.where(hole[..., None], telea(rgb, hole, 9), rgb)
+    a[hole] = 255
+    # inner shoulder top: fill between the head and the mirrored hood, and outline the mirrored silhouette
+    top_y = 612
+    gap = reg & inside_m & (YY >= sh[0][1]) & (YY <= top_y) & (a == 0)
+    rgb = np.where(gap[..., None], telea(rgb, gap, 9), rgb)
+    a[gap] = 255
+    outline(rgb, a, [(mc - x, y) for x, y in sh if (566 if name == 'brown' else 572) <= y <= top_y + 10], 3.0)
+    out_m = reg & yr & ~inside_m & ~dil(inside_m, 2)
+    a[out_m] = 0
+    # thin near-vertical dark cracks (old sleeve edges) inside the mirrored half: paint them out
+    L = rgb.astype(np.float32).mean(2)
+    crack = (L < np.roll(L, 3, 1) - 35) & (L < np.roll(L, -3, 1) - 35)
+    crack &= reg & ero(a > 0, 5) & (YY >= 580) & (YY <= 690)
+    crack = dil(crack, 1) & ero(a > 0, 4)
+    rgb = np.where(crack[..., None], telea(rgb, crack, 5), rgb)
+    # inner hip: the legs aren't symmetric, so round the mirrored hip off where it overhangs the leg
+    if name == 'brown':
+        hip = [(447, 903), (462, 901), (478, 897), (488, 890), (493, 880), (496, 866)]
+    else:
+        hip = [(514, 903), (500, 901), (489, 897), (482, 890), (478, 880), (476, 866)]
+    hx = sorted(hip)
+    ycut = np.interp(XX, [q[0] for q in hx], [q[1] for q in hx])
+    xin = (XX >= hx[0][0]) & (XX <= hx[-1][0])
+    below = xin & (YY > ycut + 1.0) & (YY >= 860) & (YY <= 1000)
+    a[below] = 0
+    outline(rgb, a, hip, 3.0)
+    a[below & ~dil(~below, 2)] = 0
+    export(f'{pre}-torso', rgb, a, c['torso_piv'], 20, name)
+
+    # ---------------- raised (outer) arm ----------------
+    up = m['arm_up']
+    rgb = RGB.copy(); a = np.where(up, ALPHA, 0).astype(np.uint8)
+    export(f'{pre}-arm-up', rgb, a, c['up_piv'], 45, name)
+
+    # ---------------- outer lowered arm from the model sheet ----------------
+    ms = Image.open(WK + '/' + c['ms'])
+    sc = c['ms_scale']
+    ms = ms.resize((round(ms.width * sc), round(ms.height * sc)), Image.LANCZOS)
+    ms = ms.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+    mr = np.array(ms).astype(np.float32)
+    mh, mw = mr.shape[:2]
+    ma = mr[..., 3]
+    # colour match purple + fur to this bear's raised arm
+    up_rgb = cut[up & (ALPHA > 200)][:, :3].astype(np.float32)
+    def ispurple(px): return (px[:, 2] > px[:, 1] + 40) & (px[:, 0] > px[:, 1] + 5)
+    flat = mr[..., :3].reshape(-1, 3); fa = ma.reshape(-1) > 200
+    for sel_src, sel_dst in ((ispurple(flat) & fa, ispurple(up_rgb)), (~ispurple(flat) & fa & (flat.mean(1) > 40), ~ispurple(up_rgb) & (up_rgb.mean(1) > 40))):
+        sm, ss, dm, ds = lin_match(flat[sel_src], up_rgb[sel_dst])
+        k = np.clip(ds / ss, 0.7, 1.4)
+        flat[sel_src] = (flat[sel_src] - sm) * k + dm
+    mr[..., :3] = flat.reshape(mh, mw, 3).clip(0, 255)
+    # rounded shoulder cap + outline on the cut edges
+    yy, xx = np.mgrid[0:mh, 0:mw]
+    if c['ms_side'] == 'left':
+        crease_x = (mw - 1) - 1.0          # inner edge is the right side of the crop
+        f = np.clip(xx / (mw - 1), 0, 1)   # 0 at outer edge -> 1 at crease
+    else:
+        crease_x = 1.0
+        f = np.clip(1 - xx / (mw - 1), 0, 1)
+    cap = 34 * sc * f ** 1.7               # cut deeper toward the crease
+    keep = yy >= cap
+    ma = np.where(keep, ma, 0)
+    canvas_rgb = np.zeros((H, W, 3), np.uint8); canvas_a = np.zeros((H, W), np.uint8)
+    ax, ay = c['dn_out_anchor']
+    # place: the crop's top-outer corner at the anchor (the torso shoulder point)
+    ox = ax - (mw * 0.30 if c['ms_side'] == 'left' else mw * 0.70)
+    oy = ay - 6
+    ox, oy = int(round(ox)), int(round(oy))
+    canvas_rgb[oy:oy + mh, ox:ox + mw] = mr[..., :3].astype(np.uint8)
+    canvas_a[oy:oy + mh, ox:ox + mw] = ma.astype(np.uint8)
+    # outline along the cap and crease
+    pts = []
+    for X in range(mw):
+        if ma[:, X].max() == 0: continue
+        pts.append((ox + X, oy + cap[0, X] + 1))
+    if c['ms_side'] == 'right': pts = pts[::-1]
+    col_has = np.where((ma > 0).any(0))[0]
+    cx_edge = col_has.max() if c['ms_side'] == 'left' else col_has.min()
+    rows = np.where(ma[:, cx_edge] > 0)[0]
+    crease_pts = [(ox + cx_edge + (-0.8 if c['ms_side'] == 'left' else 0.8), oy + y) for y in range(int(cap[0, cx_edge]), int(rows.max()) if len(rows) else mh, 4)]
+    lit_a = canvas_a.copy()
+    outline(canvas_rgb, canvas_a, pts, 3.0)
+    canvas_a = np.where(lit_a > 0, canvas_a, 0).astype(np.uint8)   # keep the cap line inside the arm
+    outline(canvas_rgb, canvas_a, crease_pts, 2.6)
+    canvas_a = np.where(lit_a > 0, canvas_a, 0).astype(np.uint8)
+    export(f'{pre}-arm-out', canvas_rgb, canvas_a, (ax, ay + 18), 31, name)
+
+    # ---------------- head + face ----------------
+    hd = m['head']
+    rgb = RGB.copy(); a = np.where(hd, ALPHA, 0).astype(np.uint8)
+    # feather the straight cut at the bottom of the head (through chest fur)
+    hy1 = (652 if name == 'brown' else 668)
+    fe = np.clip((hy1 - YY) / 10.0, 0, 1)
+    a = (a * np.where(purple, 1, fe)).astype(np.uint8)
+    # below the cap, drop thin strokes (old sleeve outlines) that aren't part of the face/fur mass
+    hy0 = 545 if name == 'brown' else 562
+    hm = hd & ~purple
+    thick = dil(ero(hm, 3), 4)
+    a[(YY > hy0) & hd & ~thick] = 0
+    face = dict(eyes=[], head=pre + '-head')
+    for ei, (ex, ey, rx, ry) in enumerate(c['eyes']):
+        opening = ((XX - ex) / rx) ** 2 + ((YY - ey) / ry) ** 2 <= 1.0
+        white = opening & (mnc > 150) & (sat < 80) & (lum > 165)
+        wm = white
+        iris = opening & ~white
+        ii = iris.astype(np.uint8)
+        cnts, _ = cv2.findContours(ii, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cnts = sorted(cnts, key=cv2.contourArea, reverse=True)[:1]
+        disc = np.zeros((H, W), np.uint8)
+        cv2.drawContours(disc, cnts, -1, 1, -1); disc = disc.astype(bool) & opening
+        ys, xs = np.where(opening)
+        ell = ((ex, ey), (2 * rx, 2 * ry), 0.0)
+        # eye-white base under the iris: median white with a soft top shadow
+        wcol = np.median(RGB[wm & ~dil(disc, 1)], 0)
+        top = ys.min(); hgt = ys.max() - top + 1
+        sh = np.clip(1 - (YY - top) / (hgt * 0.45), 0, 1) * 0.16
+        base = (wcol[None, None, :] * (1 - sh[..., None])).astype(np.uint8)
+        under = dil(disc, 1) & opening
+        rgb[under] = base[under]
+        # iris layer
+        irgb = RGB.copy()
+        if c['iris_recolor']:
+            l = lum.astype(np.float32)
+            blue = disc & (B > R + 18)
+            hi = np.clip((l - 110) / 90, 0, 1)[..., None]
+            br = np.stack([l * 1.18 + 4, l * 0.76, l * 0.44], -1) * (1 - hi) + np.stack([l * 0.98 + 10, l * 0.80, l * 0.60], -1) * hi
+            br = br.clip(0, 255)
+            irgb[blue] = br[blue].astype(np.uint8)
+        ia = np.where(disc, 255, 0).astype(np.uint8)
+        iname = f'{pre}-iris-{"l" if ei == 0 else "r"}'
+        export(iname, irgb, ia, (ex, ey), 41, name, attach=pre + '-head')
+        # eye opening mask image (for clipping the iris + lids at runtime)
+        oa = np.where(opening, 255, 0).astype(np.uint8)
+        oname = f'{pre}-eye-{"l" if ei == 0 else "r"}'
+        export(oname, np.full((H, W, 3), 255, np.uint8), oa, (ex, ey), 40.5, name, attach=pre + '-head', extra=dict(mask=True))
+        # lid colour: fur just above the opening (or the panda's eye patch)
+        ring = dil(opening, 10) & ~dil(opening, 5) & hd & ~purple
+        if name == 'panda':
+            lid = np.median(RGB[ring & (lum < 110) & (YY < ey)], 0).tolist()
+            lid2 = np.median(RGB[ring & (lum < 110) & (YY > ey)], 0).tolist()
+        else:
+            fur = ring & (lum > 100) & (sat > 60)
+            lid = np.median(RGB[fur & (YY < ey - ry * 0.2)], 0).tolist()
+            lid2 = np.median(RGB[fur & (YY > ey + ry * 0.2)], 0).tolist()
+        face['eyes'].append(dict(iris=iname, mask=oname, cx=ex, cy=ey, rx=rx, ry=ry, lid2=lid2,
+                                 top=int(ys.min()), bottom=int(ys.max()), left=int(xs.min()), right=int(xs.max()), lid=lid))
+    # ---- mouth: closed-mouth muzzle patch ----
+    x0, y0, x1, y1 = c['mouth_win']
+    win = (XX >= x0) & (XX < x1) & (YY >= y0) & (YY < y1)
+    redish = (R > G + 35) & (R > B + 10)
+    darkm = lum < 95
+    mouth = win & (redish | darkm) & (YY > c['nose_bottom']) & ~purple
+    n, lab, st, cen = cv2.connectedComponentsWithStats(mouth.astype(np.uint8), connectivity=8)
+    big = np.argsort(-st[1:, cv2.CC_STAT_AREA])[:3] + 1
+    mouth = np.isin(lab, big[st[big, cv2.CC_STAT_AREA] > 25])
+    fillm = dil(mouth, 4) & win & hd & ~purple
+    patch = rgb.copy()
+    src_bad = purple | ~hd                            # never pull hoodie colours into the muzzle
+    patch[src_bad] = cv2.blur(patch, (15, 15))[src_bad]
+    patch = telea(patch, fillm | (src_bad & dil(fillm, 6)), 13)
+    # faint grain so the fill does not look airbrushed flat
+    rng = np.random.default_rng(7)
+    grain = cv2.GaussianBlur(rng.normal(0, 3.2, (H, W)).astype(np.float32), (3, 3), 0.8)
+    patch = np.where(fillm[..., None], (patch.astype(np.float32) + grain[..., None]).clip(0, 255), patch).astype(np.uint8)
+    pa = np.where(fillm, 255, 0).astype(np.float32)
+    pa = cv2.GaussianBlur(pa, (9, 9), 2.6)
+    pa = np.where(dil(fillm, 4) & ~purple, pa, 0).astype(np.uint8)
+    export(f'{pre}-mouth-closed', patch, pa, (0, 0), 42, name, attach=pre + '-head')
+    ys, xs = np.where(mouth)
+    face['mouth'] = dict(patch=f'{pre}-mouth-closed', left=int(xs.min()), right=int(xs.max()), top=int(ys.min()), bottom=int(ys.max()))
+    faces[name] = face
+    export(f'{pre}-head', rgb, a, c['head_piv'], 40, name)
+
+man = dict(canvas=[W, H], parts=sorted(parts, key=lambda p: p['z']), faces=faces)
+json.dump(man, open(OUT + '/rig.json', 'w'), indent=1)
+open(OUT + '/rig.js', 'w').write('window.BEAR_RIG = ' + json.dumps(man) + ';\n')
+print(len(parts), 'parts')
+print(json.dumps(faces, indent=1)[:1500])

@@ -1,0 +1,63 @@
+# Animating the bears
+
+## Where things are (grobegamesdotcom repo)
+
+| Path | What |
+|---|---|
+| `bears-splash/index.html` | The animated splash: a canvas page that draws the story at any moment. `window.SPLASH.renderAt(t)` draws the frame for time t, so recording is exact. |
+| `bears-splash/rig/` | The bears cut into parts (WebP) plus `rig.js`/`rig.json`, which hold each part's position, pivot, layer order and face data. |
+| `bears-splash/parts/` | The logo letters, "GAMES" and the tagline pill, cut from the logo. |
+| `bears-splash/build/record.js` | Records videos, a GIF or still frames with Playwright and ffmpeg. |
+| `bears-splash/build/rig/build_rig.sh` | Rebuilds `rig/` from the original art in this skill (`stageA` → `stageB` → `msarm` → `stageC`). |
+
+Page options (add to the URL): `?loop`, `?bg=none` (transparent), `?caption=grobegames.com`, `?calm`
+(less motion), `?nologo`, `?record`.
+
+Recording:
+```bash
+node bears-splash/build/record.js                                   # post, reel, wide MP4s + GIF into bears-splash/video/
+node bears-splash/build/record.js --stills 2.5,4.0 --only post --out DIR   # check frames first
+node bears-splash/build/record.js --only post --until 6 --query nologo --out DIR   # short test clip
+```
+Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
+
+## How the rig is built
+
+- **Body**: from `waving-hello.jpg`. The background comes off with a color key plus a flood fill,
+  then the two bears are split apart at the point where they touch.
+- **Arms**: each arm is one of two drawings, swapped mid-swing:
+  - lowered: the hanging arm from the model sheet, scaled about 1.3× and color-matched
+  - raised: the waving arm from `waving-hello.jpg`
+
+  The inner arm is the outer arm, mirrored. For the high five, the raised paw is mirrored onto the
+  inner shoulder.
+- **Hidden areas**: the torso sides under the arms are rebuilt by mirroring the clean side, then
+  given proper outlines. The legs are extended up under the hoodie so stepping never shows a gap.
+- **Face**:
+  - Eye whites with separate iris layers clipped to each eye, which slide for glances.
+  - Lids drawn live with soft edges. A closed "u" shape is a blink; a "∩" shape is laughing.
+  - A closed-mouth muzzle patch plus a drawn mouth line goes from a straight face to a smile, then
+    crossfades to the original open smile.
+- **Panda's eyes**: keep the original **blue**. The rig has an `iris_recolor` switch in
+  `stageC.py`, and it stays off.
+
+## Lessons learned
+
+1. **Start from full-body art of the bears on their own.** Version 1 was cut from the logo art,
+   where the letters hide the arms. Without the logo, the arms looked cut off and bent at the
+   shoulder.
+2. **Never mirror a whole bear.** The G on the cap and hoodie would read backwards and the faces would
+   turn away. Mirror only parts without lettering, like arms.
+3. **Hide every seam.** Anything a moving part uncovers needs a believable silhouette with an outline:
+   the shoulders, the sides of the body under a raised arm, the hips when a leg steps.
+4. **Check stills at key moments** (walk, blink, smile, high five, laugh) zoomed in at 2–3× before
+   recording. Then **send the owner a short test clip** before recording all formats.
+5. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
+   a laugh after the high five made the biggest difference.
+
+## Ideas this rig can do next
+
+Walking in and out, waving, high fives, hops, pointing at something (reuse the raised arm),
+celebrating a game launch with the burst effect, or a short loop for the website hero (`?loop&bg=none`).
+For poses the art doesn't cover, such as sitting or turning around, generate matching art first (see
+`image-prompts.md`) and add it to the rig the same way.
