@@ -133,6 +133,21 @@ def make_lowered_arm(c, up):
                 base_a=base_a, left=left, pivot=(ax, ay + 18))
 
 
+# hips: never wider than the bottom of the hoodie, so the arms (or, with an arm up, the hoodie side)
+# stay the outer edge of the bear. Each side runs from the hoodie side at the hem into the top of the leg.
+HIP_Y0, HIP_Y1 = 840, 906
+HIP_X = {'brown': ((153, 157), (475, 445)), 'panda': ((497, 511), (793, 791))}   # (x at y0, x at y1) left, right
+def hip_lines(name):
+    (l0, l1), (r0, r1) = HIP_X[name]
+    ys = np.arange(HIP_Y0, HIP_Y1 + 1)
+    e = ((ys - HIP_Y0) / (HIP_Y1 - HIP_Y0)) ** 2           # stay at hoodie width, then curve into the leg
+    return ys, l0 + (l1 - l0) * e, r0 + (r1 - r0) * e
+def hip_outside(name):
+    ys, lx, rx = hip_lines(name)
+    L = np.full(H, -1e4); R = np.full(H, 1e4)
+    L[ys] = lx; R[ys] = rx
+    return (XX < L[:, None]) | (XX > R[:, None])
+
 for name, c in CFG.items():
     m = M[name]; me = owner == c['id']; pre = c['pre']
     # ---------------- legs ----------------
@@ -151,7 +166,11 @@ for name, c in CFG.items():
         rgb = telea(rgb, bad & ext, 9)
         a = np.where(reg, ALPHA, 0).astype(np.uint8)
         a[ext] = 255
+        a[hip_outside(name)] = 0
+        kv = np.ones((3, 1), np.uint8)                 # no one-pixel-high whiskers
+        a[~cv2.dilate(cv2.erode((a > 0).astype(np.uint8), kv), kv).astype(bool)] = 0
         export(f'{pre}-leg-{"l" if key == "legL" else "r"}', rgb, a, piv, 10 + i, name)
+        legs_a = a.copy() if i == 0 else np.maximum(legs_a, a)
 
     # ---------------- torso ----------------
     t = m['torso'].copy()
@@ -247,18 +266,22 @@ for name, c in CFG.items():
     crack &= reg & ero(a > 0, 5) & (YY >= 580) & (YY <= 690)
     crack = dil(crack, 1) & ero(a > 0, 4)
     rgb = np.where(crack[..., None], telea(rgb, crack, 5), rgb)
-    # inner hip: the legs aren't symmetric, so round the mirrored hip off where it overhangs the leg
-    if name == 'brown':
-        hip = [(447, 903), (462, 901), (478, 897), (488, 890), (493, 880), (496, 866)]
-    else:
-        hip = [(514, 903), (500, 901), (489, 897), (482, 890), (478, 880), (476, 866)]
-    hx = sorted(hip)
-    ycut = np.interp(XX, [q[0] for q in hx], [q[1] for q in hx])
-    xin = (XX >= hx[0][0]) & (XX <= hx[-1][0])
-    below = xin & (YY > ycut + 1.0) & (YY >= 860) & (YY <= 1000)
-    a[below] = 0
-    outline(rgb, a, hip, 3.0)
-    a[below & ~dil(~below, 2)] = 0
+    out_h = hip_outside(name)
+    a[out_h] = 0
+    ys, lx, rx = hip_lines(name)
+    for xs_ in (lx, rx):
+        outline(rgb, a, [(float(x), int(y)) for x, y in zip(xs_[6::4], ys[6::4])], 3.0)
+    a[out_h & ~dil(~out_h, 2)] = 0
+    # where the torso's bottom edge lies over a leg, fade it into the leg (a lean otherwise shows a straight seam)
+    ab = a > 128
+    rows = np.arange(H)[:, None]
+    yb = np.where(ab.any(0), H - 1 - np.argmax(ab[::-1], 0), -1)          # last opaque row per column
+    below_leg = np.zeros(W, bool)
+    ok = (yb > 0) & (yb + 4 < H)
+    below_leg[ok] = legs_a[(yb + 4)[ok], np.arange(W)[ok]] > 200
+    dy = yb[None, :] - rows
+    ramp = np.where(below_leg[None, :] & (dy >= 0) & (dy < 10) & (rows > 860), (dy + 1) / 11.0, 1.0)
+    a = (a * ramp).astype(np.uint8)
     # drop one-pixel-high whiskers left where the cleaned edge meets the art's own side
     kv = np.ones((3, 1), np.uint8)
     a[~cv2.dilate(cv2.erode((a > 0).astype(np.uint8), kv), kv).astype(bool)] = 0

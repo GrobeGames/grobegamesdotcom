@@ -56,9 +56,10 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    the shoulders, the sides of the body under a raised arm, the hips when a leg steps.
 4. **Check stills at key moments** (walk, blink, smile, high five, laugh) zoomed in at 2–3× before
    recording. Then **send the owner a short test clip** before recording all formats.
-5. **No hoodie outside the lowered sleeve.** A band of hood showing past the top of the arm, plus the
-   sleeve's hard top edge, reads as a backpack and its straps (owner feedback). The shoulder line
-   must be the sleeve's own edge.
+5. **The arms and shoulders are the bear's outer edge; nothing sticks out past them** (owner
+   feedback). A band of hood past the top of the arm, plus the sleeve's hard top edge, read as a
+   backpack and its straps, so the shoulder line is the sleeve's own edge. The hips are trimmed to
+   the hoodie's width, so no fur bulges past the paws, or past the hoodie side when an arm is up.
 6. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
    a laugh after the high five made the biggest difference.
 
