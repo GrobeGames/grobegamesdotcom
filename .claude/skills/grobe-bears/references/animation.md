@@ -35,6 +35,10 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
   from the neck into the arm. The top of the lowered sleeve fades softly into the hoodie (an outlined
   copy, `*-arm-out-x`, fades in once the arm lifts off the body). A raised arm needs the art's fuller
   shoulder, so `*-shoulder-up` appears in the last frames of the lift.
+- **Waving paw**: the raised paw is its own part (`*-paw-up`), cut off at the top of the cuff and
+  pivoting at the wrist. Its base runs on down, hidden under the cuff, so tipping it never opens a
+  gap. While the arm swings up or down, a solid copy of the sleeve (`*-arm-up-x`) is drawn, so its
+  soft root never shows see-through.
 - **Hidden areas**: the torso sides under the arms are rebuilt by mirroring the clean side, then
   given proper outlines. The legs are extended up under the hoodie so stepping never shows a gap.
 - **Face**:
@@ -68,10 +72,20 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    of his upper sleeves is slimmed (`crease_trim` in `stageC.py`) so the sleeve doesn't cover the G.
 8. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
    a laugh after the high five made the biggest difference.
+9. **A wave bends at the wrist, not the shoulder** (owner feedback: "choppiness in the arm during
+   the wave"). Swinging the whole stiff arm looked choppy. Now the paw rocks about 13° at the wrist,
+   1.6 times a second, and the arm sways only 1–2°. Keep the raised paws inside the frame:
+   - the bears stand a little apart (`HOME` ±105)
+   - the framing is wider (`FOCUS`)
+   - check the palms still meet at the high five (`palmsAt`)
+10. **Step through the arm frame by frame at 2×**, both lifting and lowering. Look for stray bits of
+   the original drawing riding along with a part: a hood-rim nub (`up_clip`), a sliver of paw outline
+   in the shoulder cap. Also look for decorations that land beside a paw and read as a glitch, such
+   as the background twinkles.
 
 ## Ideas this rig can do next
 
-Walking in and out, waving, high fives, hops, pointing at something (reuse the raised arm),
+Walking in and out, waving, high fives, pointing at something (reuse the raised arm),
 celebrating a game launch with the burst effect, or a short loop for the website hero (`?loop&bg=none`).
 For poses the art doesn't cover, such as sitting or turning around, generate matching art first (see
 `image-prompts.md`) and add it to the rig the same way.

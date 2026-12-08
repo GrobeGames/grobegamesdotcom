@@ -105,7 +105,7 @@
   const BEARS = ['brown', 'panda'];
   const PRE = { brown: 'b', panda: 'p' };
   const FEET = { brown: [300, 1046], panda: [660, 1046] };
-  const HOME = { brown: -125, panda: 125 };          // where each bear stands (dx from the source picture)
+  const HOME = { brown: -105, panda: 105 };          // where each bear stands (dx from the source picture)
   const TOWARD = { brown: 1, panda: -1 };
   const MIRROR_C = { brown: 642, panda: 1290 };       // mirror axis for the inner arm (Papa's sits a little wide so his G shows)
   const OUT_SIGN = { brown: -1, panda: 1 };           // screen direction of each bear's outer side
@@ -113,7 +113,8 @@
   // the logo sits above the bears: logo px -> rig px
   const LOGO_S = 0.86;
   const LOGO_M = new DOMMatrix().translate(480, 0).scale(LOGO_S).translate(-656, -238);
-  const FOCUS = NOLOGO ? { x: -40, y: 300, w: 1040, h: 800 } : { x: -40, y: -40, w: 1040, h: 1140 };
+  // wide enough that the waving paws stay in frame
+  const FOCUS = NOLOGO ? { x: -110, y: 300, w: 1180, h: 800 } : { x: -110, y: -40, w: 1180, h: 1140 };
   const FACE = RIG.faces;
   // closed-mouth line (rig px): philtrum top, corners and centre for a straight face
   const MOUTH = {
@@ -149,7 +150,7 @@
     const dx = dxOf(b, t);
     const st = {
       dx, dy: 0, lean: 0, k: 0, bob: 0, sway: 0, liftL: 0, liftR: 0,
-      armOut: { up: 0, rot: 0 }, armIn: { up: 0, rot: 0 },
+      armOut: { up: 0, rot: 0, wave: 0 }, armIn: { up: 0, rot: 0, wave: 0 },
       head: { rot: 0, dy: 0 }, blink: 0, happy: 0, lx: 0, ly: 0, smile: 0, open: 0, breath: 0,
     };
     // ---- walking gait, driven by distance so the feet keep pace with the ground
@@ -182,8 +183,8 @@
     // ---- high five: inner arm up, lean back, swing in, laugh
     const inUp = track(t, [[3.45, 0], [3.75, 1, 'out'], [4.6, 1], [4.95, 0, 'io']]);
     st.armIn.up = inUp;
-    if (inUp >= 0.5) st.armIn.rot += track(t, [[3.72, 0], [3.86, -9], [T_HIT, 8, 'in'], [4.25, 0, 'out']]) * tw * -1;
-    st.lean += track(t, [[3.45, 0], [3.85, -2], [T_HIT, 4, 'in'], [4.45, 0, 'io']]);
+    if (inUp >= 0.5) st.armIn.rot += track(t, [[3.72, 0], [3.86, -8], [T_HIT, 3.5, 'in'], [4.25, 0, 'out']]) * tw * -1;
+    st.lean += track(t, [[3.45, 0], [3.85, -2], [T_HIT, 3, 'in'], [4.45, 0, 'io']]);
     // a happy chuckle: eyes squeeze, head tips back a little, shoulders bounce gently
     const laugh = track(t, [[T_HIT + 0.04, 0], [T_HIT + 0.16, 1, 'out'], [4.75, 1], [5.05, 0]]);
     st.happy = laugh;
@@ -202,7 +203,13 @@
     // ---- wave at the camera with the outer arm
     const outUp = track(t, [[T_WAVE - 0.35 + ph, 0], [T_WAVE + ph, 1, 'out'], [8.5 + ph, 1], [8.9 + ph, 0, 'io']]);
     st.armOut.up = outUp;
-    if (outUp >= 0.5) st.armOut.rot = 11 * Math.sin(2 * Math.PI * 1.7 * (t - T_WAVE - ph)) * clamp((t - T_WAVE - ph) / 0.3, 0, 1) * clamp((8.55 + ph - t) / 0.3, 0, 1);
+    if (outUp >= 0.5) {
+      // a friendly hand wave: the paw rocks at the wrist, the arm barely sways (a big shoulder swing
+      // pulled the sleeve away from the hood and looked choppy)
+      const w = Math.sin(2 * Math.PI * 1.6 * (t - T_WAVE - ph)) * clamp((t - T_WAVE - ph) / 0.3, 0, 1) * clamp((8.55 + ph - t) / 0.3, 0, 1);
+      st.armOut.wave = 13 * w;
+      st.armOut.rot = 1.5 * w;
+    }
 
     // ---- blinks (deterministic) and a glance in the idle
     const blinks = b === 'brown' ? [2.45, 6.75, 8.95, 10.3] : [2.52, 6.85, 9.4, 10.7];
@@ -274,7 +281,7 @@
   // the torso is slim at the shoulder to fit the lowered sleeve; a raised sleeve needs the art's
   // fuller shoulder, so fade that piece in as the arm comes up (mirrored for the inner arm)
   function drawShoulder(b, st, body, inner) {
-    const k = clamp(((inner ? st.armIn : st.armOut).up - 0.9) * 10, 0, 1);   // only once the sleeve is nearly in place (a slow fade looks ghostly)
+    const k = (inner ? st.armIn : st.armOut).up >= 0.95 ? 1 : 0;   // switches on as the sleeve lands (any fade looks ghostly)
     if (k <= 0) return;
     put(PRE[b] + '-shoulder-up', inner ? DOMMatrix.fromMatrix(body).translate(MIRROR_C[b], 0).scale(-1, 1) : body, k);
   }
@@ -296,7 +303,14 @@
       if (crisp > 0) put(downName + '-x', am, crisp);
     } else {
       const lower = (1 - a.up) * 2 * 60;             // raised drawing comes in 60° low (out to the side), ends at 0
-      put(PRE[b] + '-arm-up', upArmMatrix(b, body, inner, lower, a.rot));
+      const m = upArmMatrix(b, body, inner, lower, a.rot);
+      // the paw waves from the wrist; it sits behind the cuff, which hides the joint
+      const pw = PRE[b] + '-paw-up';
+      put(pw, rotAbout(m, P[pw].pivot, a.wave));
+      put(PRE[b] + '-arm-up', m);
+      // while it swings in, the sleeve root is off the body: use the solid-edged drawing until it lands
+      const solid = clamp((lower - 2) / 4, 0, 1);
+      if (solid > 0) put(PRE[b] + '-arm-up-x', m, solid);
     }
   }
 
@@ -441,13 +455,16 @@
 
   // ------------------------------------------------------------------ high five effects
   let HIT_POINT = [480, 520];
-  function computeHitPoint() {
-    const pts = BEARS.map(b => {
-      const st = bearState(b, T_HIT);
+  function palmsAt(t) {
+    return BEARS.map(b => {
+      const st = bearState(b, t);
       const body = bodyMatrix(b, st, bearMatrix(b, st));
       const palm = b === 'brown' ? [92, 560] : [850, 600];      // palm centre in the raised drawing
       return upArmMatrix(b, body, true, 0, st.armIn.rot).transformPoint(new DOMPoint(...palm));
     });
+  }
+  function computeHitPoint() {
+    const pts = palmsAt(T_HIT);
     HIT_POINT = [(pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2];
   }
   function star(cx, cy, r, points, inner, rot) {
@@ -614,7 +631,7 @@
       });
     }
   }
-  const TWINKLES = [[150, 40, 0.0], [820, 10, 0.55], [480, 330, 1.1], [60, 560, 0.8], [905, 600, 0.3]];
+  const TWINKLES = [[150, 40, 0.0], [820, 10, 0.55], [480, 330, 1.1], [-60, 400, 0.8], [1000, 420, 0.3]];   // kept clear of the raised paws
   function drawTwinkles(t) {
     if (t < 7.2) return;
     for (const [x, y, off] of TWINKLES) {
@@ -704,7 +721,7 @@
       computeHitPoint();
     });
 
-  window.SPLASH = { ready, renderAt, duration: DUR, layout, bearState };
+  window.SPLASH = { ready, renderAt, duration: DUR, layout, bearState, palmsAt };   // palmsAt: for tuning the high five
   if (RECORD) return;
 
   const hint = document.getElementById('hint');

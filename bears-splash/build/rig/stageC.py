@@ -57,6 +57,7 @@ CFG = {
   'brown': dict(id=1, pre='b', mirror_c=642, side_outer=-1, leg_piv=[(222, 905), (378, 905)], head_piv=(330, 640),
                 torso_piv=(300, 1046), up_piv=(168, 688), dn_in_piv=(447, 640), dn_out_anchor=(163, 590),
                 ms='ms-arm-papa.png', ms_scale=1.30, ms_side='left', crease_trim=10, trim_rows=(744, 784),
+                up_clip=((144, 618), (156, 666), 615),
                 eyes=[(290.5, 482.5, 16.5, 18.5), (375.0, 482.0, 13.5, 18.0)], mouth_win=(272, 536, 404, 612), nose_bottom=548,
                 lid_fur_dy=-16, iris_recolor=False),
   'panda': dict(id=2, pre='p', mirror_c=1290, side_outer=1, leg_piv=[(585, 908), (728, 908)], head_piv=(630, 662),
@@ -227,6 +228,17 @@ for name, c in CFG.items():
     # strip inside it, over the outline); drawn only while that arm is up, so the sleeve meets the body as drawn
     cap_rgb = rgb.copy()
     cap_a = np.where(yr, a.astype(np.float32) * np.clip((6.0 - dist) / 3.5, 0, 1), 0).astype(np.uint8)
+    # under the raised sleeve's root use the original drawing (not the smeared fill), so the root's
+    # soft edge blends into an identical copy of itself: no seam line on the sleeve
+    cap_rgb[seam] = RGB[seam]
+    cap_a[seam] = 255
+    # the seam band can catch a sliver of the drawn paw's outline beside the head: it peeks out when
+    # the paw tips during the wave, so keep only the cap's main body
+    n_c, lab_c, st_c, _ = cv2.connectedComponentsWithStats((cap_a > 0).astype(np.uint8), connectivity=8)
+    if n_c > 2:
+        drop = lab_c != 1 + int(np.argmax(st_c[1:, cv2.CC_STAT_AREA]))
+        print(name, 'cap strays dropped:', int((drop & (cap_a > 0)).sum()), 'px')
+        cap_a[drop] = 0
     outside = yr & (dist < -1.0)
     a[outside] = 0
     shade = yr & (dist >= 0) & (dist < 12) & (a > 0)
@@ -316,12 +328,55 @@ for name, c in CFG.items():
         if stats[i, cv2.CC_STAT_AREA] > 40: a[lab == i] = 0
     n, lab, stats, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), connectivity=8)
     if n > 2: a[lab != 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))] = 0
+    # a lobe of hood rim sits past the sleeve's own body-side outline at the top of the root: it hides
+    # under the shoulder cap when the arm is up, but pokes out above the shoulder mid-raise. Clip it
+    # just outside that outline (a line through the outline's centre, +3.5 px keeps the dark stroke).
+    if c.get('up_clip'):
+        (lx0, ly0), (lx1, ly1), ytop = c['up_clip']
+        line_x = lx0 + (YY - ly0) * (lx1 - lx0) / (ly1 - ly0) + 3.5
+        keep = np.where(YY >= ytop, np.clip(line_x + 0.5 - XX, 0, 1), 1.0)
+        a = (a * keep).astype(np.uint8)
     # soften the straight cut where the sleeve root meets the hoodie (only over solid torso)
     cutb = up & dil(m['torso'] & ~up, 2)
     dist = cv2.distanceTransform((~cutb).astype(np.uint8), cv2.DIST_L2, 5)
     fade = np.where((torso_a > 250) | (cap_a > 250), np.clip(dist / 12.0, 0, 1), 1.0)
+    a_solid = a.copy()                                   # for while the arm swings in, off the body
     a = (a * fade).astype(np.uint8)
-    export(f'{pre}-arm-up', rgb, a, c['up_piv'], 45, name)
+    # split off the paw so the wave can bend at the wrist: the paw is drawn first and the cuff
+    # (with its top outline) laps over the paw's base, which runs on down under the cuff
+    ab = a > 0
+    cols = np.where(ab.any(0))[0]
+    pur_up = ab & purple
+    ctop = np.full(W, -1)
+    for X in cols:
+        r = np.where(pur_up[:, X])[0]
+        if len(r): ctop[X] = r.min()
+    okc = ctop > 0
+    ctop_s = ctop.astype(np.float32)
+    xs_ok = np.where(okc)[0]
+    ctop_s[xs_ok] = cv2.medianBlur(ctop[xs_ok].astype(np.uint8 if ctop.max() < 256 else np.float32).reshape(1, -1), 5).ravel() if ctop.max() < 256 else ctop[xs_ok]
+    ctop_s = np.where(okc, ctop_s, 1e4)
+    split = ctop_s[None, :] - 4
+    paw_m = ab & (YY < split)
+    keep = n_ = cv2.connectedComponentsWithStats(paw_m.astype(np.uint8), connectivity=8)
+    n_, lab_, st_, _ = keep
+    if n_ > 2: paw_m &= lab_ == 1 + int(np.argmax(st_[1:, cv2.CC_STAT_AREA]))
+    pcols = np.where(paw_m.any(0))[0]
+    ext = np.zeros_like(ab)
+    for X in pcols:
+        y0 = int(split[0, X])
+        if paw_m[max(0, y0 - 6):y0, X].any():            # only where the paw really meets the cuff
+            ext[y0:y0 + 18, X] = True
+    ext &= ero(ab, 3) & (a > 250) & dil(pur_up, 3)       # stays hidden under the opaque cuff
+    hole = ext | (ab & ~paw_m & (YY >= split) & dil(ext, 6))
+    paw_rgb = telea(np.where(paw_m[..., None], rgb, 0).astype(np.uint8), hole | (~paw_m & ~hole & ab), 7)
+    paw_a = np.where(paw_m, a, 0).astype(np.uint8)
+    paw_a[ext] = 255
+    wx = float(pcols.mean()); wy = float(np.median(ctop_s[pcols])) + 6
+    export(f'{pre}-paw-up', paw_rgb, paw_a, (wx, wy), 44, name)
+    sleeve_a = np.where(paw_m, 0, a).astype(np.uint8)
+    export(f'{pre}-arm-up', rgb, sleeve_a, c['up_piv'], 45, name)
+    export(f'{pre}-arm-up-x', rgb, np.where(paw_m, 0, a_solid).astype(np.uint8), c['up_piv'], 45, name)
 
     export(f'{pre}-arm-out', arm['soft_rgb'], arm['soft_a'], arm['pivot'], 31, name)
     export(f'{pre}-arm-out-x', arm['crisp_rgb'], arm['crisp_a'], arm['pivot'], 31, name)
