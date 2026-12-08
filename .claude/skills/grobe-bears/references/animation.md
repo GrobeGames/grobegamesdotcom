@@ -31,6 +31,10 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
 
   The inner arm is the outer arm, mirrored. For the high five, the raised paw is mirrored onto the
   inner shoulder.
+- **Shoulders**: the torso is cut along the lowered sleeve's own outer edge, so the shoulder slopes
+  from the neck into the arm. The top of the lowered sleeve fades softly into the hoodie (an outlined
+  copy, `*-arm-out-x`, fades in once the arm lifts off the body). A raised arm needs the art's fuller
+  shoulder, so `*-shoulder-up` appears in the last frames of the lift.
 - **Hidden areas**: the torso sides under the arms are rebuilt by mirroring the clean side, then
   given proper outlines. The legs are extended up under the hoodie so stepping never shows a gap.
 - **Face**:
@@ -52,7 +56,10 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    the shoulders, the sides of the body under a raised arm, the hips when a leg steps.
 4. **Check stills at key moments** (walk, blink, smile, high five, laugh) zoomed in at 2–3× before
    recording. Then **send the owner a short test clip** before recording all formats.
-5. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
+5. **No hoodie outside the lowered sleeve.** A band of hood showing past the top of the arm, plus the
+   sleeve's hard top edge, reads as a backpack and its straps (owner feedback). The shoulder line
+   must be the sleeve's own edge.
+6. **Expressions sell it.** Blinks every few seconds, a glance at each other, a smile that grows and
    a laugh after the high five made the biggest difference.
 
 ## Ideas this rig can do next

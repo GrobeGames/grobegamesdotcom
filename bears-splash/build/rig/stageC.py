@@ -66,6 +66,73 @@ CFG = {
                 lid_fur_dy=0, iris_recolor=False),
 }
 
+def make_lowered_arm(c, up):
+    """Outer lowered arm from the model sheet, placed on the rig canvas.
+    Two versions: 'soft' (at rest: the top of the sleeve melts into the hoodie and the crease
+    line only starts at the armpit, so nothing reads as a backpack strap) and 'crisp'
+    (outlined all round, drawn on top while the arm swings away from the body)."""
+    ms = Image.open(WK + '/' + c['ms'])
+    sc = c['ms_scale']
+    ms = ms.resize((round(ms.width * sc), round(ms.height * sc)), Image.LANCZOS)
+    ms = ms.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+    mr = np.array(ms).astype(np.float32)
+    mh, mw = mr.shape[:2]
+    ma = mr[..., 3]
+    # colour match purple + fur to this bear's raised arm
+    up_rgb = cut[up & (ALPHA > 200)][:, :3].astype(np.float32)
+    def ispurple(px): return (px[:, 2] > px[:, 1] + 40) & (px[:, 0] > px[:, 1] + 5)
+    flat = mr[..., :3].reshape(-1, 3); fa = ma.reshape(-1) > 200
+    for sel_src, sel_dst in ((ispurple(flat) & fa, ispurple(up_rgb)), (~ispurple(flat) & fa & (flat.mean(1) > 40), ~ispurple(up_rgb) & (up_rgb.mean(1) > 40))):
+        sm, ss, dm, ds = lin_match(flat[sel_src], up_rgb[sel_dst])
+        k = np.clip(ds / ss, 0.7, 1.4)
+        flat[sel_src] = (flat[sel_src] - sm) * k + dm
+    mr[..., :3] = flat.reshape(mh, mw, 3).clip(0, 255)
+    left = c['ms_side'] == 'left'
+    # shoulder cap: cut deeper toward the crease
+    yy, xx = np.mgrid[0:mh, 0:mw]
+    f = np.clip(xx / (mw - 1), 0, 1) if left else np.clip(1 - xx / (mw - 1), 0, 1)
+    cap = 34 * sc * f ** 1.7
+    ma = np.where(yy >= cap, ma, 0)
+    base_rgb = np.zeros((H, W, 3), np.uint8); base_a = np.zeros((H, W), np.uint8)
+    ax, ay = c['dn_out_anchor']
+    ox = int(round(ax - (mw * 0.30 if left else mw * 0.70))); oy = int(round(ay - 6))
+    base_rgb[oy:oy + mh, ox:ox + mw] = mr[..., :3].astype(np.uint8)
+    base_a[oy:oy + mh, ox:ox + mw] = ma.astype(np.uint8)
+    pts = [(ox + X, oy + cap[0, X] + 1) for X in range(mw) if ma[:, X].max() > 0]
+    if not left: pts = pts[::-1]
+    col_has = np.where((ma > 0).any(0))[0]
+    cx_edge = col_has.max() if left else col_has.min()
+    rows = np.where(ma[:, cx_edge] > 0)[0]
+    crease_pts = [(ox + cx_edge + (-0.8 if left else 0.8), oy + y) for y in range(int(cap[0, cx_edge]), int(rows.max()) if len(rows) else mh, 4)]
+    lit = base_a > 0
+    # crisp
+    crisp_rgb, crisp_a = base_rgb.copy(), base_a.copy()
+    outline(crisp_rgb, crisp_a, pts, 3.0); crisp_a[~lit] = 0
+    outline(crisp_rgb, crisp_a, crease_pts, 2.6); crisp_a[~lit] = 0
+    # soft
+    arm_pit = oy + int(0.36 * mh)
+    soft_rgb, soft_a = base_rgb.copy(), base_a.copy()
+    low = [p for p in crease_pts if p[1] >= arm_pit - 8]
+    if len(low) >= 2:
+        outline(soft_rgb, soft_a, low, 2.6); soft_a[~lit] = 0
+    # distance in from the inner edge, row by row
+    has = (base_a > 0).any(1)
+    edge_x = np.full(H, np.nan, np.float32)
+    for y in np.where(has)[0]:
+        xs = np.where(base_a[y] > 0)[0]
+        edge_x[y] = xs.max() if left else xs.min()
+    edge_x = np.where(np.isnan(edge_x), 0, edge_x)
+    d_in = ((edge_x[:, None] - XX) if left else (XX - edge_x[:, None])).astype(np.float32)
+    r_in = np.clip(d_in / 16.0, 0, 1)
+    r_in = r_in + (1 - r_in) * np.clip((YY - arm_pit) / 26.0, 0, 1)
+    capline = np.full(W, -1e4, np.float32)
+    capline[ox:ox + mw] = oy + cap[0]
+    r_cap = np.clip((YY - capline[None, :]) / 12.0, 0, 1)
+    soft_a = (soft_a * np.minimum(r_in, r_cap)).astype(np.uint8)
+    return dict(soft_rgb=soft_rgb, soft_a=soft_a, crisp_rgb=crisp_rgb, crisp_a=crisp_a,
+                base_a=base_a, left=left, pivot=(ax, ay + 18))
+
+
 for name, c in CFG.items():
     m = M[name]; me = owner == c['id']; pre = c['pre']
     # ---------------- legs ----------------
@@ -97,21 +164,42 @@ for name, c in CFG.items():
     rgb = np.where(seam[..., None], telea(rgb, seam, 9), rgb)
     a[seam] = 255
     # (b) outer shoulder silhouette: follow the hood's own outline, then meet the lowered arm
-    if name == 'brown':
-        sh = [(190, 551), (176, 558), (166, 566), (159, 572), (155, 578), (153, 586), (153, 598), (154, 606), (152, 614), (149, 622),
-              (147, 640), (146, 680), (146.5, 705), (149, 725), (153, 742), (157, 758), (158.5, 772)]
-    else:
-        sh = [(752, 556), (766, 563), (777, 572), (783, 588), (787, 598), (789, 610), (789, 624), (790, 634), (793, 644), (796, 656),
-              (799, 675), (801, 695), (800, 715), (797, 735), (793, 755), (791, 775)]
+    # sloped shoulder: from under the head, down and out into the top of the lowered arm
+    # (the hood's full width made a tall box beside the head that read as a backpack)
+    # the silhouette is the lowered arm's own outer edge (2px inside it), carried on up under the head,
+    # so at rest no hoodie shows outside the sleeve (that band read as a backpack)
+    arm = make_lowered_arm(c, m['arm_up'])
+    A = arm['base_a'] > 128
+    atop = int(np.where(A.any(1))[0].min())
+    # below the shoulder the sleeve flares out past the body: there the side runs straight down to the
+    # first clean row of the hoodie's own side (no step where the old cuff was)
+    y_end = 760 if name == 'brown' else 778
+    rx = np.where(a[y_end] > 128)[0]
+    xn = rx.min() if arm['left'] else rx.max()
+    ys_ = np.arange(atop + 8, y_end + 1)
+    ex = np.array([(np.where(A[y])[0].min() if arm['left'] else np.where(A[y])[0].max()) for y in ys_], np.float32)
+    ex += 2 if arm['left'] else -2
+    ex = np.maximum(ex, xn) if arm['left'] else np.minimum(ex, xn)
+    ex = np.convolve(np.pad(ex, 6, mode='edge'), np.ones(13) / 13, mode='valid')
+    slope = np.polyfit(ys_[:30], ex[:30], 1)[0]
+    ys_up = np.arange(540, atop + 8)
+    x_up = ex[0] + slope * (ys_up - ys_[0])
+    sh = [(float(x), int(y)) for x, y in zip(x_up[::6], ys_up[::6])] + [(float(x), int(y)) for x, y in zip(ex[::6], ys_[::6])]
+    if sh[-1][1] != y_end: sh.append((float(ex[-1]), int(y_end)))
+    vis = [q for q in sh if q[1] >= atop - 22]          # outline only where it can show (between head and arm, and when the arm is up)
     sx = np.interp(np.arange(H), [q[1] for q in sh], [q[0] for q in sh])
     yr = (YY >= sh[0][1]) & (YY <= sh[-1][1])
     dist = (XX - sx[:, None]) * (1 if name == 'brown' else -1)        # >0 inside the body
+    # shoulder cap for the raised arm: the art's own hood/shoulder outside the new line (plus a feathered
+    # strip inside it, over the outline); drawn only while that arm is up, so the sleeve meets the body as drawn
+    cap_rgb = rgb.copy()
+    cap_a = np.where(yr, a.astype(np.float32) * np.clip((6.0 - dist) / 3.5, 0, 1), 0).astype(np.uint8)
     outside = yr & (dist < -1.0)
     a[outside] = 0
     shade = yr & (dist >= 0) & (dist < 12) & (a > 0)
     k = 1 - 0.16 * np.clip(1 - dist / 12, 0, 1)
     rgb[shade] = (rgb[shade] * k[shade][:, None]).astype(np.uint8)
-    outline(rgb, a, sh, 3.0)
+    outline(rgb, a, vis, 3.0)
     a[outside & ~dil(~outside, 2)] = 0
     # drop stray slivers left from the raised arm
     n, lab, stats, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), connectivity=8)
@@ -146,11 +234,11 @@ for name, c in CFG.items():
     rgb = np.where(hole[..., None], telea(rgb, hole, 9), rgb)
     a[hole] = 255
     # inner shoulder top: fill between the head and the mirrored hood, and outline the mirrored silhouette
-    top_y = 612
+    top_y = atop + 2
     gap = reg & inside_m & (YY >= sh[0][1]) & (YY <= top_y) & (a == 0)
     rgb = np.where(gap[..., None], telea(rgb, gap, 9), rgb)
     a[gap] = 255
-    outline(rgb, a, [(mc - x, y) for x, y in sh if (566 if name == 'brown' else 572) <= y <= top_y + 10], 3.0)
+    outline(rgb, a, [(mc - x, y) for x, y in vis if y <= top_y + 10], 3.0)
     out_m = reg & yr & ~inside_m & ~dil(inside_m, 2)
     a[out_m] = 0
     # thin near-vertical dark cracks (old sleeve edges) inside the mirrored half: paint them out
@@ -171,65 +259,35 @@ for name, c in CFG.items():
     a[below] = 0
     outline(rgb, a, hip, 3.0)
     a[below & ~dil(~below, 2)] = 0
+    # drop one-pixel-high whiskers left where the cleaned edge meets the art's own side
+    kv = np.ones((3, 1), np.uint8)
+    a[~cv2.dilate(cv2.erode((a > 0).astype(np.uint8), kv), kv).astype(bool)] = 0
     export(f'{pre}-torso', rgb, a, c['torso_piv'], 20, name)
+    torso_a = a.copy()
+    export(f'{pre}-shoulder-up', cap_rgb, cap_a, c['torso_piv'], 44, name)
 
     # ---------------- raised (outer) arm ----------------
     up = m['arm_up']
     rgb = RGB.copy(); a = np.where(up, ALPHA, 0).astype(np.uint8)
+    # a thin strip of hood rim came away with the arm on its body side: open it off
+    ab = a > 0
+    ys_, xs_ = np.where(ab)
+    near_body = (XX > xs_.max() - 30) if name == 'brown' else (XX < xs_.min() + 30)
+    thin = ab & ~dil(ero(ab, 5), 5) & near_body & dil(purple, 2)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(thin.astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] > 40: a[lab == i] = 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), connectivity=8)
+    if n > 2: a[lab != 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))] = 0
+    # soften the straight cut where the sleeve root meets the hoodie (only over solid torso)
+    cutb = up & dil(m['torso'] & ~up, 2)
+    dist = cv2.distanceTransform((~cutb).astype(np.uint8), cv2.DIST_L2, 5)
+    fade = np.where((torso_a > 250) | (cap_a > 250), np.clip(dist / 12.0, 0, 1), 1.0)
+    a = (a * fade).astype(np.uint8)
     export(f'{pre}-arm-up', rgb, a, c['up_piv'], 45, name)
 
-    # ---------------- outer lowered arm from the model sheet ----------------
-    ms = Image.open(WK + '/' + c['ms'])
-    sc = c['ms_scale']
-    ms = ms.resize((round(ms.width * sc), round(ms.height * sc)), Image.LANCZOS)
-    ms = ms.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
-    mr = np.array(ms).astype(np.float32)
-    mh, mw = mr.shape[:2]
-    ma = mr[..., 3]
-    # colour match purple + fur to this bear's raised arm
-    up_rgb = cut[up & (ALPHA > 200)][:, :3].astype(np.float32)
-    def ispurple(px): return (px[:, 2] > px[:, 1] + 40) & (px[:, 0] > px[:, 1] + 5)
-    flat = mr[..., :3].reshape(-1, 3); fa = ma.reshape(-1) > 200
-    for sel_src, sel_dst in ((ispurple(flat) & fa, ispurple(up_rgb)), (~ispurple(flat) & fa & (flat.mean(1) > 40), ~ispurple(up_rgb) & (up_rgb.mean(1) > 40))):
-        sm, ss, dm, ds = lin_match(flat[sel_src], up_rgb[sel_dst])
-        k = np.clip(ds / ss, 0.7, 1.4)
-        flat[sel_src] = (flat[sel_src] - sm) * k + dm
-    mr[..., :3] = flat.reshape(mh, mw, 3).clip(0, 255)
-    # rounded shoulder cap + outline on the cut edges
-    yy, xx = np.mgrid[0:mh, 0:mw]
-    if c['ms_side'] == 'left':
-        crease_x = (mw - 1) - 1.0          # inner edge is the right side of the crop
-        f = np.clip(xx / (mw - 1), 0, 1)   # 0 at outer edge -> 1 at crease
-    else:
-        crease_x = 1.0
-        f = np.clip(1 - xx / (mw - 1), 0, 1)
-    cap = 34 * sc * f ** 1.7               # cut deeper toward the crease
-    keep = yy >= cap
-    ma = np.where(keep, ma, 0)
-    canvas_rgb = np.zeros((H, W, 3), np.uint8); canvas_a = np.zeros((H, W), np.uint8)
-    ax, ay = c['dn_out_anchor']
-    # place: the crop's top-outer corner at the anchor (the torso shoulder point)
-    ox = ax - (mw * 0.30 if c['ms_side'] == 'left' else mw * 0.70)
-    oy = ay - 6
-    ox, oy = int(round(ox)), int(round(oy))
-    canvas_rgb[oy:oy + mh, ox:ox + mw] = mr[..., :3].astype(np.uint8)
-    canvas_a[oy:oy + mh, ox:ox + mw] = ma.astype(np.uint8)
-    # outline along the cap and crease
-    pts = []
-    for X in range(mw):
-        if ma[:, X].max() == 0: continue
-        pts.append((ox + X, oy + cap[0, X] + 1))
-    if c['ms_side'] == 'right': pts = pts[::-1]
-    col_has = np.where((ma > 0).any(0))[0]
-    cx_edge = col_has.max() if c['ms_side'] == 'left' else col_has.min()
-    rows = np.where(ma[:, cx_edge] > 0)[0]
-    crease_pts = [(ox + cx_edge + (-0.8 if c['ms_side'] == 'left' else 0.8), oy + y) for y in range(int(cap[0, cx_edge]), int(rows.max()) if len(rows) else mh, 4)]
-    lit_a = canvas_a.copy()
-    outline(canvas_rgb, canvas_a, pts, 3.0)
-    canvas_a = np.where(lit_a > 0, canvas_a, 0).astype(np.uint8)   # keep the cap line inside the arm
-    outline(canvas_rgb, canvas_a, crease_pts, 2.6)
-    canvas_a = np.where(lit_a > 0, canvas_a, 0).astype(np.uint8)
-    export(f'{pre}-arm-out', canvas_rgb, canvas_a, (ax, ay + 18), 31, name)
+    export(f'{pre}-arm-out', arm['soft_rgb'], arm['soft_a'], arm['pivot'], 31, name)
+    export(f'{pre}-arm-out-x', arm['crisp_rgb'], arm['crisp_a'], arm['pivot'], 31, name)
 
     # ---------------- head + face ----------------
     hd = m['head']

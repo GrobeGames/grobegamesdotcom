@@ -273,6 +273,14 @@
     ctx.setTransform(base);
   }
 
+  // the torso is slim at the shoulder to fit the lowered sleeve; a raised sleeve needs the art's
+  // fuller shoulder, so fade that piece in as the arm comes up (mirrored for the inner arm)
+  function drawShoulder(b, st, body, inner) {
+    const k = clamp(((inner ? st.armIn : st.armOut).up - 0.9) * 10, 0, 1);   // only once the sleeve is nearly in place (a slow fade looks ghostly)
+    if (k <= 0) return;
+    put(PRE[b] + '-shoulder-up', inner ? DOMMatrix.fromMatrix(body).translate(MIRROR_C[b], 0).scale(-1, 1) : body, k);
+  }
+
   // an arm is one of two drawings, lowered or raised; they swap mid-swing
   function drawArm(b, st, body, inner) {
     const a = inner ? st.armIn : st.armOut;
@@ -282,8 +290,12 @@
       const outSwing = a.up * 2 * 55;                // lowered arm swings out as it starts to rise
       const [px, py] = P[downName].pivot, ang = side * outSwing + a.rot;
       const m = DOMMatrix.fromMatrix(body);
-      put(downName, inner ? m.translate(MIRROR_C[b] - px, py).rotate(ang).scale(-1, 1).translate(-px, -py)
-                          : m.translate(px, py).rotate(ang).translate(-px, -py));
+      const am = inner ? m.translate(MIRROR_C[b] - px, py).rotate(ang).scale(-1, 1).translate(-px, -py)
+                       : m.translate(px, py).rotate(ang).translate(-px, -py);
+      // at rest the sleeve top melts into the hoodie; once it lifts off the body, fade in the outlined drawing
+      put(downName, am);
+      const crisp = clamp(a.up * 12, 0, 1);
+      if (crisp > 0) put(downName + '-x', am, crisp);
     } else {
       const lower = (1 - a.up) * 2 * 70;             // raised drawing comes in 70° low, ends at 0
       put(PRE[b] + '-arm-up', upArmMatrix(b, body, inner, lower, a.rot));
@@ -419,6 +431,8 @@
     put(pre + '-leg-l', legMatrix(P[pre + '-leg-l'], st, bm));
     put(pre + '-leg-r', legMatrix(P[pre + '-leg-r'], st, bm));
     put(pre + '-torso', body);
+    drawShoulder(b, st, body, false);
+    drawShoulder(b, st, body, true);
     if (st.armOut.up < 0.5) drawArm(b, st, body, false);
     if (st.armIn.up < 0.5) drawArm(b, st, body, true);
     put(pre + '-head', hm);
