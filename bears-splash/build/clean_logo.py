@@ -59,6 +59,87 @@ def key_white_holes(im):
     return out
 
 
+def classes(im):
+    rgb, a = im[..., :3], im[..., 3]
+    lum = rgb @ np.array([0.3, 0.59, 0.11])
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    lav = (a > 100) & (g > 85) & (b > 170) & (b - g < 120) & (lum > 105)
+    face = (a > 200) & (rgb.max(-1) - rgb.min(-1) > 90) & (lum > 80) & ~lav
+    clear = a < 40
+    return face, lav, clear
+
+
+E_NOTCHES = [(37, 68, 50), (99, 131, 50)]          # (top row, bottom row, first column) of the E's notches
+
+
+def letter_face(im):
+    """The letter's own front colour: pixels close to its typical face colour."""
+    rgb, a = im[..., :3], im[..., 3]
+    lum = rgb @ LUM
+    cand = (a > 250) & (rgb.max(-1) - rgb.min(-1) > 120) & (lum > 85)
+    med = np.median(rgb[cand], 0)
+    return (a > 200) & (np.linalg.norm(rgb - med, axis=-1) < 75)
+
+
+def clear_hole_backing(im, notches=None, seal=None, max_dark=10, max_lav=9):
+    """Inside the letter holes (and the E's notches) the logo art shows whatever was behind
+    the letter, mostly the bears' dark hoodies. The letter's own depth there is only a lip
+    along the top and left edges of the hole: a narrow navy shadow, then a lavender band
+    (as in the clean O). Keep that lip; make everything else in the hole see-through."""
+    rgb, a = im[..., :3], im[..., 3]
+    lum = rgb @ LUM
+    face = letter_face(im)
+    _, lav, clear = classes(im)
+    lav &= ~face
+    H, W = face.shape
+    if notches is None:
+        solid = face | lav
+        if seal:                                     # close the G's mouth so its bowl counts as a hole
+            x, y0, y1 = seal
+            solid2 = solid.copy(); solid2[y0:y1, x:x + 2] = True
+            hole = ndi.binary_fill_holes(solid2) & ~solid2
+        else:
+            hole = ndi.binary_fill_holes(solid) & ~solid
+    else:                                            # the E: notches open to the right
+        hole = np.zeros((H, W), bool)
+        for y0, y1, x0 in notches:
+            hole[y0:y1, x0:] = True
+        hole &= ~face
+    dark = hole & ~lav & ~clear
+    body = face | (~hole & (a > 200))                # reaching the letter itself ends a lip
+    keep = np.zeros((H, W), bool)
+    ys, xs = np.where(hole & (dark | lav))
+    for y, x in zip(ys, xs):
+        for dy, dx in ((-1, 0), (0, -1), (-1, -1)):
+            md = max_dark if dx == 0 else 1              # beside a left wall only the soft edge
+            cy, cx, nd, nl, ok = y, x, 0, 0, False
+            seen_dark = False
+            while 0 <= cy < H and 0 <= cx < W:
+                if body[cy, cx]:
+                    ok = True; break
+                if lav[cy, cx]:
+                    if seen_dark: break              # lavender above dark: not a lip
+                    nl += 1
+                elif dark[cy, cx]:
+                    seen_dark = True; nd += 1
+                else:
+                    break
+                if nd > md or nl > max_lav: break
+                cy += dy; cx += dx
+            if ok:
+                keep[y, x] = True; break
+    # the thin light edge along the top of the face below a hole stays
+    keep |= hole & (ndi.binary_dilation(face, structure=np.array([[0], [0], [1]]), iterations=2) & ~face)
+    # tidy the lip's lower edge: a majority vote along the row smooths out single-pixel bites
+    keep = (ndi.median_filter(keep.astype(np.uint8), size=(3, 7)) > 0) & hole | (keep & ~hole)
+    gone = hole & ~keep & (a > 0)
+    alpha = np.where(gone, 0.0, 1.0)
+    alpha = ndi.gaussian_filter(alpha, 0.5)
+    out = im.copy()
+    out[..., 3] = np.where(hole, a * np.where(gone, 0, np.clip(alpha * 1.5, 0, 1)), a)
+    return out
+
+
 def drop_strays(im, keep_frac=0.02):
     """Keep only the letter itself: connected pieces much smaller than the biggest go."""
     a = im[..., 3]
@@ -95,6 +176,10 @@ def fix_e(im):
     out[..., 3] = np.where(xs >= 124, 0, out[..., 3])
     out[185:, :, 3] = 0
     out[184, :, 3] *= 0.6
+    # the shadow lip under the top bar was cut short by the panda's arm: run it to the bar's end
+    for x in range(111, 124):
+        out[37:53, x] = out[37:53, 110]
+    out[37:53, 123, 3] *= 0.5
     return out
 
 
@@ -151,14 +236,24 @@ def fix_g(g, o):
     out[..., 3] = out[..., 3] * (1 - wa) + warped[..., 3] * wa
     # bits of Papa's outline: a thin line left of the G, and a dark patch and a spike under it
     lum = out[..., :3] @ LUM
-    for y in range(40, 110):
-        rim = np.where((lum[y] > 120) & (out[y, :, 3] > 200))[0]
-        if len(rim) and rim[0] < 20:
-            out[y, :max(rim[0] - 2, 0), 3] = 0
-    for x in range(30, 125):
-        band = np.where(lum[185:, x] > 110)[0]
-        if len(band):
-            out[185 + band[-1] + 2:, x, 3] = 0
+    for y in range(20, 150):                       # left side: flecks outside the light rim go
+        light = (lum[y, :40] > 120) & (out[y, :40, 3] > 200)
+        run3 = light[:-2] & light[1:-1] & light[2:]          # the rim is a run, not a fleck
+        rim = np.where(run3)[0]
+        if len(rim):
+            r0 = rim[0]
+            stray = (lum[y, :r0] < 90) | (lum[y, :r0] > 120)
+            out[y, :r0, 3] = np.where(stray, 0, out[y, :r0, 3])
+            if r0 >= 1 and lum[y, r0 - 1] < 90:
+                out[y, r0 - 1, 3] = out[y, r0, 3] * 0.5
+    for x in range(30, 125):                       # bottom: stop at the lower edge of the lavender band
+        col = lum[185:, x] > 110
+        inband = np.where(col)[0]
+        if len(inband):
+            k = inband[0]
+            while k < len(col) and col[k]:
+                k += 1
+            out[185 + k + 1:, x, 3] = 0
     return out
 
 
@@ -169,6 +264,8 @@ def main():
     ims['letter-g'] = fix_g(ims['letter-g'], ims['letter-o'])
     for n in names:
         im = key_white_holes(ims[n])
+        im = clear_hole_backing(im, E_NOTCHES if n == 'letter-e' else None,
+                                (186, 60, 100) if n == 'letter-g' else None)
         im = drop_strays(im)
         save(n, im)
         print(n, im.shape[1], 'x', im.shape[0])

@@ -1,12 +1,13 @@
 ---
 name: grobe-bears
-description: Character guide and raw artwork for Papa Bear and Panda Bear, the Grobe Games mascots (a golden-brown bear and a panda in purple "G" hoodies and caps). Use this skill whenever a task involves the Grobe Games bears in any way — generating or editing bear images, choosing existing bear art for an Instagram post, story, website page, app menu, splash screen, sticker or merch, animating the bears, writing captions or lines for them, or checking whether a bear picture is "on-model" — even if the user only says "the bears", "Papa Bear", "Panda Bear", "our mascots" or "the Grobe bears".
+description: Character guide and raw artwork for Papa Bear and Panda Cub, the Grobe Games mascots (a golden-brown bear and a panda in purple "G" hoodies and caps). Use this skill whenever a task involves the Grobe Games bears in any way — generating or editing bear images, choosing existing bear art for an Instagram post, story, website page, app menu, splash screen, sticker or merch, animating the bears, writing captions or lines for them, or checking whether a bear picture is "on-model" — even if the user only says "the bears", "Papa Bear", "Panda Cub", "Panda Bear", "the panda", "our mascots" or "the Grobe bears".
 ---
 
-# Grobe Bears: Papa Bear & Panda Bear
+# Grobe Bears: Papa Bear & Panda Cub
 
 Grobe Games is a father & daughter game studio making cozy puzzle games for iPhone and iPad.
-**Papa Bear** (a golden-brown bear) stands in for the dad and **Panda Bear** (a panda) for the daughter.
+**Papa Bear** (a golden-brown bear) and **Panda Cub** (a panda) are dad and daughter: they stand for
+the father and daughter who started Grobe Games together (owner, December 2026).
 They appear on the website, in the games (they wave on the Photon Light Quest menu), on Instagram,
 in the animated splash screen, and on merch. People should be able to recognize them right away, so
 this skill exists to keep them consistent: same faces, same colors, same outfit, same friendly style.
@@ -16,7 +17,7 @@ at once, then open the full-size file you need.
 
 ## What they look like (canon)
 
-| | Papa Bear | Panda Bear |
+| | Papa Bear | Panda Cub |
 |---|---|---|
 | Fur | Golden-brown, about `#B77015`, lighter honey highlights; soft visible fur strokes | Warm off-white `#F1EADD` with soft charcoal-black `#36322F` |
 | Face | Cream/light-tan muzzle `#F5D27C`, dark brown nose, round ears with tan insides | Black eye patches, black round ears, white muzzle, black nose |
@@ -24,9 +25,10 @@ at once, then open the full-size file you need.
 | Eyes | **Brown** (warm brown iris, about `#845E36`, white highlight) | **Blue** (blue-gray iris, about `#4E6C7D`, white highlight) |
 | Build | Sturdy, upright, friendly; big head, short legs | Same build, same height or slightly smaller |
 
-**Panda Bear's eyes are blue.** The owner decided this in December 2026. Most older scene art shows the
-panda with brown eyes. That art is still fine to post as it is, but don't copy the brown eyes into new
-art, and when editing an image, recolor the panda's eyes to blue.
+**Panda Cub's eyes are blue, everywhere.** The owner decided this in December 2026: new art, edits,
+animation, stickers and merch all show blue eyes. Most older scene art shows the panda with brown eyes;
+before reusing one of those pictures, recolor the panda's eyes to blue (iris about `#4E6C7D`, keep the
+white highlight). Never copy brown panda eyes into anything new.
 
 **Shared outfit.** The bears wear matching outfits, and the outfit is the brand:
 - A purple pullover hoodie (mid purple about `#7332A1`, shading from `#5E1F96` to `#9B59D0`). It has
@@ -57,10 +59,15 @@ are never scary, realistic or aggressive.
 ## Personality (as the existing art and captions show it)
 
 They are a team. They high-five, brainstorm, play-test, and celebrate holidays together. In the art,
-Panda Bear is often the one doing the creative thing, like pointing at the idea board, drawing on the
+Panda Cub is often the one doing the creative thing, like pointing at the idea board, drawing on the
 tablet, throwing the snowball or placing the tree-topper star. Papa Bear is the proud, supportive one:
-thinking with a pencil, an arm around Panda Bear, lifting Panda Bear up. Both are warm, upbeat and
-encouraging. Before you add new lore (backstories, catchphrases, ages), check with the owner first.
+thinking with a pencil, an arm around Panda Cub, lifting Panda Cub up. Both are warm, upbeat and
+encouraging.
+
+**Backstory (from the owner).** Papa Bear is the dad and Panda Cub is the daughter. Together they
+represent the dad and daughter who founded Grobe Games, so the warmth between them is the studio's
+own story: a parent and kid making games together. Before you add any more lore (catchphrases, ages,
+other family members), check with the owner first.
 
 **Pippy the bee** is a separate character, the star of Word Meadow: a fuzzy yellow-and-black bee with
 see-through wings. Pippy often appears with the bears but is never a bear. The studio's captions call
@@ -78,7 +85,7 @@ Full details for every file, including where each was used and what it's best fo
 | Expressions (laugh, wink, surprised, thinking, smug, unimpressed) | `art/reference/expression-sheet.jpg` |
 | Avatar / profile picture | `art/reference/profile-picture.jpg` |
 | Stickers, cut-outs, "thumbs up" | `art/reference/sticker-thumbs-up.jpg`, `art/reference/sticker-peeking.jpg` |
-| Bears with the logo | `art/reference/logo-v1-with-bears.png` (on the live site, hoodies, transparent PNG), `art/reference/logo-v2.jpg` (newer, but the bears have no hoodies) |
+| Bears with the logo | `art/reference/logo-v1-with-bears.png`: **the official logo** (owner, December 2026). Bears in hoodies, on the live site, transparent PNG. `art/reference/logo-v2.jpg` is an alternate without hoodies; don't use it for official material. For the word logo on its own, use the cleaned letters in `bears-splash/parts/`. |
 | "Meet the bears" / studio life | `art/reference/studio-high-five.jpg`, `art/scenes/brainstorm.jpg`, `art/scenes/play-testing.jpg`, `art/scenes/drawing-pippy.jpg` |
 | Seasonal | `art/scenes/`: pumpkin-carving, thanksgiving-feast, trimming-tree, cocoa-fireside, festival-kickoff, holiday-card, snowball-fight, ice-skating, new-year |
 | Photon Light Quest | `art/scenes/photon-prism.jpg` |
@@ -103,11 +110,11 @@ learned along the way, such as why you should never mirror a whole bear.
 
 ## Writing for or about the bears
 
-- Call them by name: **Papa Bear** and **Panda Bear**. Together: "Papa Bear & Panda Bear" or "the bears".
+- Call them by name: **Papa Bear** and **Panda Cub**. Together: "Papa Bear & Panda Cub" or "the bears".
   Use the names rather than pronouns. The 🐻🐼 emoji pair marks studio posts.
 - The studio speaks as "we" ("Hi! We're Grobe Games 🐻🐼").
 - Tone: warm, short, playful and inviting. Ask the audience to join in, for example "Have an idea of
-  something you'd like in our next game? Tell us in the comments and Papa Bear & Panda Bear will add
+  something you'd like in our next game? Tell us in the comments and Papa Bear & Panda Cub will add
   it to the board."
 - Tagline: **Play More. Grin More.**
 - Studio facts, games, links, colors, fonts and the usual caption ending are in `references/brand.md`.
@@ -116,8 +123,8 @@ learned along the way, such as why you should never mirror a whole bear.
 
 Run through this before sharing any bear image, new or old:
 1. Papa Bear: golden-brown, cream muzzle and belly, **brown eyes**.
-2. Panda Bear: black eye patches, ears, arms, legs and shoulder band; white face and belly; **blue eyes**
-   in new art.
+2. Panda Cub: black eye patches, ears, arms, legs and shoulder band; white face and belly; **blue eyes**
+   everywhere (recolor older art).
 3. Both wear the purple G cap. Hoodie (or seasonal outfit) is purple with gold drawstrings.
 4. Every **G** reads correctly, not mirrored. Text like "GROBE GAMES" isn't garbled.
 5. Friendly proportions: big heads, sturdy bodies, not overly round.

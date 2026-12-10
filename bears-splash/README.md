@@ -1,6 +1,6 @@
 # Grobe Bears splash animation (v2)
 
-Papa Bear and Panda Bear walk in, notice each other, smile and give each other
+Papa Bear and Panda Cub walk in, notice each other, smile and give each other
 a high five, then laugh. Next, the GROBE GAMES word logo hops into place under
 their feet, one letter at a time, with GAMES and the "Play More. Grin More."
 pill after it. The bears glance down at it, then wave at the viewer. It runs

@@ -17,7 +17,7 @@ when you want its lighting or mood.
 
 > Two cartoon mascot bears from Grobe Games, matching the attached reference sheets exactly.
 > **Papa Bear**: a golden-brown bear with a cream muzzle and cream belly, dark brown nose, round ears,
-> warm **brown eyes**. **Panda Bear**: a panda with a white face and belly, black eye patches, black
+> warm **brown eyes**. **Panda Cub**: a panda with a white face and belly, black eye patches, black
 > round ears, black arms, legs and shoulders, black nose, **blue eyes**. Both wear a purple pullover
 > hoodie with mustard-gold drawstrings, a kangaroo pocket and a gold letter "G" on the chest, and a
 > purple baseball cap with a gold "G" on the front, brim forward. Sturdy, friendly proportions with
@@ -30,7 +30,7 @@ when you want its lighting or mood.
 Template:
 
 > [Canon block]
-> Scene: [where, when, lighting]. Papa Bear is [pose/action, expression]. Panda Bear is [pose/action,
+> Scene: [where, when, lighting]. Papa Bear is [pose/action, expression]. Panda Cub is [pose/action,
 > expression]. [Optional: Pippy the bee, a small fuzzy yellow-and-black bee with see-through wings,
 > is (action).] Composition: [aspect ratio], [where to leave empty space for text], bears filling about
 > [half] of the frame.
