@@ -194,7 +194,8 @@
        once, then they idle. The box is reserved from the first paint, so nothing below it jumps. */
     .hero-bears {
       display: none;
-      width: 100%;
+      width: calc(100% + 48px);          /* edge to edge, past the hero's side padding */
+      margin: 0 -24px;
       height: clamp(380px, 64vh, 560px);
       position: relative;
       z-index: 1;
@@ -858,7 +859,7 @@
       .nav-new { display: none; }
       .hero { padding: 144px 16px 28px; }
       .hero-logo { width: 95%; max-width: 380px; }
-      .hero-bears { height: calc((100vw - 32px) * 1.065); }
+      .hero-bears { height: calc((100vw - 32px) * 1.065); width: calc(100% + 32px); margin: 0 -16px; }
       .wm-spotlight { padding: 12px 16px 56px; }
       .wm-spot-inner {
         grid-template-columns: 1fr;
@@ -895,7 +896,7 @@
       .nav-logo { font-size: 15px; }
       .pippy-about, .pippy-cards { display: none; }
       .hero { padding: 136px 12px 24px; }
-      .hero-bears { height: calc((100vw - 24px) * 1.065); }
+      .hero-bears { height: calc((100vw - 24px) * 1.065); width: calc(100% + 24px); margin: 0 -12px; }
       .about { padding: 48px 12px; }
       .about p { font-size: 15px; }
       .cards-section { padding: 44px 12px 52px; }
