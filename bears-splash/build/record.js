@@ -8,6 +8,8 @@
  *   node bears-splash/build/record.js --out DIR --only reel
  *   node bears-splash/build/record.js --stills 4 --query nologo   (extra page options)
  *   node bears-splash/build/record.js --only post --until 6 --out DIR   (a short test clip, no GIF)
+ *   node bears-splash/build/record.js --idle                 the idle after the story, as seamless loops
+ *                                                            (post and wide MP4s and the GIF; --only reel for that one)
  *
  * Needs: Playwright with Chromium, and ffmpeg on the PATH. Run from the repo root.
  */
@@ -25,6 +27,8 @@ const ONLY = opt('only', '');
 const STILLS = opt('stills', '');
 const EXTRA = opt('query', '');           // extra page options, e.g. nologo
 const UNTIL = Number(opt('until', 0));    // stop after this many seconds (test clips)
+const IDLE = args.includes('--idle');     // record one idle cycle (it loops seamlessly) instead of the story
+const NAME = IDLE ? 'grobe-bears-idle-loop' : 'grobe-bears';
 const FPS = 30;
 
 const FORMATS = [
@@ -68,14 +72,14 @@ const grab = (page, t, type) => page.evaluate(([t, type]) => {
 
 // a lighter GIF for places that will not autoplay video (email, some chat apps):
 // its own small, 15 fps pass with a still background so frames compress well
-async function recordGif(browser, url, dur) {
+async function recordGif(browser, url, t0, dur) {
   const page = await openPage(browser, url, 540, 675);
-  const gif = path.join(OUT, 'grobe-bears-540x675.gif');
+  const gif = path.join(OUT, `${NAME}-540x675.gif`);
   const enc = ffmpeg(['-f', 'image2pipe', '-framerate', '15', '-c:v', 'png', '-i', '-', '-vf',
     'split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
     '-loop', '0', gif]);
   const n = Math.round(dur * 15);
-  for (let i = 0; i < n; i++) enc.stdin.write(Buffer.from(await grab(page, i / 15, 'image/png'), 'base64'));
+  for (let i = 0; i < n; i++) enc.stdin.write(Buffer.from(await grab(page, t0 + i / 15, 'image/png'), 'base64'));
   enc.stdin.end();
   await enc.done;
   await page.close();
@@ -98,22 +102,24 @@ async function recordGif(browser, url, dur) {
       }
       return;
     }
-    for (const f of FORMATS.filter(f => !ONLY || f.key === ONLY)) {
-      const page = await openPage(browser, `${base}&loop&${f.query}`, f.w, f.h);
-      const full = await page.evaluate(() => window.SPLASH.duration);
+    const loop = IDLE ? '' : '&loop';       // the story fades out at its end so it loops; the idle loops by itself
+    for (const f of FORMATS.filter(f => (ONLY ? f.key === ONLY : !IDLE || f.key !== 'reel'))) {
+      const page = await openPage(browser, `${base}${loop}&${f.query}`, f.w, f.h);
+      const [story, cycle] = await page.evaluate(() => [window.SPLASH.duration, window.SPLASH.idlePeriod]);
+      const t0 = IDLE ? story : 0, full = IDLE ? cycle : story;
       const dur = UNTIL > 0 ? Math.min(UNTIL, full) : full;
       const n = Math.round(dur * FPS);
-      const mp4 = path.join(OUT, `grobe-bears-${f.key}-${f.w}x${f.h}.mp4`);
+      const mp4 = path.join(OUT, `${NAME}-${f.key}-${f.w}x${f.h}.mp4`);
       const enc = ffmpeg(['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
         '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
       for (let i = 0; i < n; i++) {
-        enc.stdin.write(Buffer.from(await grab(page, i / FPS, 'image/jpeg'), 'base64'));
+        enc.stdin.write(Buffer.from(await grab(page, t0 + i / FPS, 'image/jpeg'), 'base64'));
       }
       enc.stdin.end();
       await enc.done;
       await page.close();
       console.log(mp4);
-      if (f.key === 'post' && !UNTIL) await recordGif(browser, `${base}&loop&calm&${f.query}`, dur);
+      if (f.key === 'post' && !UNTIL) await recordGif(browser, `${base}${loop}&calm&${f.query}`, t0, dur);
     }
   } finally {
     await browser.close();

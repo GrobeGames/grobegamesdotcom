@@ -4,14 +4,27 @@
 
 | Path | What |
 |---|---|
-| `bears-splash/index.html` | The animated splash: a canvas page that draws the story at any moment. `window.SPLASH.renderAt(t)` draws the frame for time t, so recording is exact. |
+| `bears-splash/bears.js` | The player, one module: `createBears(canvas, options)` gives `play`, `pause`, `resume`, `wave` and `renderAt(t)`, which draws the frame for time t, so recording is exact. Options are listed at the top of the file. Use this for anything new; don't copy the drawing code. |
+| `bears-splash/index.html` | The player full window, with URL options. `window.SPLASH` is the player, for the recorder. |
 | `bears-splash/rig/` | The bears cut into parts (WebP) plus `rig.js`/`rig.json`, which hold each part's position, pivot, layer order and face data. |
 | `bears-splash/parts/` | The logo letters, "GAMES" and the tagline pill, cut from the logo and cleaned by `build/clean_logo.py` (the paws hid the tops of the G and E). |
 | `bears-splash/build/record.js` | Records videos, a GIF or still frames with Playwright and ffmpeg. |
 | `bears-splash/build/rig/build_rig.sh` | Rebuilds `rig/` from the original art in this skill (`stageA` → `stageB` → `msarm` → `stageC`). |
 
-Page options (add to the URL): `?loop`, `?bg=none` (transparent), `?calm` (less motion), `?nologo`,
+Page options (add to the URL): `?loop`, `?idle`, `?bg=none` (transparent), `?calm` (less motion), `?nologo`,
 `?record`, `?caption=TEXT` (not used: the owner prefers the word logo to a text line).
+
+**The story and the idle.** The story runs 11.2 s. After it, the bears idle forever in a 14 s cycle
+(`IDLE`, `idleState`): looks at each other with a shared giggle, glances to the side, a look down at the
+logo, a head tilt, blinks, breathing. The cycle starts from the story's last frame and loops without a
+seam, so it records as a loop (`record.js --idle`). Keep every idle event inside the cycle, and keep
+anything that repeats (breathing, twinkles, the logo's shine, the background) at a whole number of
+repeats per cycle. The bears keep the open smile in the idle: the closed-mouth patch lets the tongue
+show through as a pink smudge when it's held.
+
+**Where it's used.** The grobegames.com homepage hero (the story, then the idle; tap to wave; the logo
+picture for reduced motion and no JavaScript) and Silly Retro Arcade's 4-second intro (3.2–8.4 s of
+the story at 1.3× speed, tap to skip; a copy of `bears.js` and the parts lives in that repo's `src/intro/`).
 
 The word logo sits **under** the bears' feet (`LOGO_M`, `LOGO_TOP`). Its letters hop up into place
 one by one, so they never fall across the bears, and the bears glance down at them.
@@ -21,6 +34,7 @@ Recording:
 node bears-splash/build/record.js                                   # post, reel, wide MP4s + GIF into bears-splash/video/
 node bears-splash/build/record.js --stills 2.5,4.0 --only post --out DIR   # check frames first
 node bears-splash/build/record.js --only post --until 6 --query nologo --out DIR   # short test clip
+node bears-splash/build/record.js --idle                            # the idle as seamless loops
 ```
 Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
 
@@ -116,6 +130,6 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
 ## Ideas this rig can do next
 
 Walking in and out, waving, high fives, pointing at something (reuse the raised arm),
-celebrating a game launch with the burst effect, or a short loop for the website hero (`?loop&bg=none`).
+celebrating a game launch with the burst effect, a new cut of the story for another app's intro (`play({ from, to, speed })`).
 For poses the art doesn't cover, such as sitting or turning around, generate matching art first (see
 `image-prompts.md`) and add it to the rig the same way.
