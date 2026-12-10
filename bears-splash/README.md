@@ -1,18 +1,27 @@
-# Grobe Bears splash animation (prototype)
+# Grobe Bears splash animation (v2)
 
-The brown bear and the panda from `grobe-bears-logo.png` walk in, high-five,
-hop back to their spots, and the GROBE GAMES logo drops in around them. It's
-about 8.6 seconds long. It's a cut-out ("paper puppet") animation of the real
-logo art, drawn on a `<canvas>`. There's no video file and no animation library.
+Papa Bear and Panda Bear walk in, notice each other, smile and give each other
+a high five, then laugh. Next, the GROBE GAMES word logo hops into place under
+their feet, one letter at a time, with GAMES and the "Play More. Grin More."
+pill after it. The bears glance down at it, then wave at the viewer. It runs
+about 11 seconds.
+
+It's a cut-out ("paper puppet") animation of the bears' own artwork, drawn on a
+`<canvas>`. It uses no video file and no animation library. The bears blink,
+glance, smile and laugh. Their arms keep their full width and stay attached
+at every angle.
 
 | File | What it is |
 |---|---|
-| `index.html` | The animation. Open it in a browser and tap it to replay. |
-| `parts/*.webp` | The logo cut into 19 parts (bodies, arms, legs, letters). The page loads these, about 256 KB in total. |
-| `parts/*.png` | Lossless copies of the same parts, for game engines or editors. |
-| `parts/parts.json`, `parts/parts.js` | Where each part sits, its pivot point, and its stacking order. |
-| `video/*.mp4`, `video/*.gif` | Recordings: 4:5 feed post, 9:16 reel/story, 16:9 wide, and a 540×675 GIF. |
-| `build/extract_parts.py` | Cuts the logo into the parts. |
+| `index.html` | The animation. Open it in a browser and tap to replay. |
+| `rig/*.webp` | The bears, cut into 34 parts: torso, head, eyes, irises, mouth, legs, arms lowered and raised, and the waving paw. They come to about 280 KB. |
+| `rig/rig.js`, `rig/rig.json` | Where each part sits, its pivot point, its stacking order, and the face geometry used for blinks, glances and expressions. |
+| `parts/letter-*`, `parts/games.*`, `parts/pill.*` | The word logo in pieces (`.webp` for the page, `.png` lossless), about 140 KB. |
+| `parts/brown-*`, `parts/panda-*` | v1 bear parts cut from the logo. v2 doesn't use them. |
+| `video/` | The recordings: a 4:5 feed post, a 9:16 reel or story, a 16:9 wide version, and a 540×675 GIF. |
+| `build/rig/build_rig.sh` | Rebuilds `rig/` from the raw art in `.claude/skills/grobe-bears/art/reference/` (the waving-hello picture plus the model sheets for the lowered arms). |
+| `build/extract_parts.py` | Cuts the logo-with-bears art (`grobe-bears-logo.png`) into the v1 parts and the logo letters. |
+| `build/clean_logo.py` | Cleans up the letters so the word logo can stand on its own. It rebuilds the tops of the G and E that the bears' paws hid, makes the letter holes see-through, and removes leftover specks. |
 | `build/record.js` | Renders the page frame by frame into the videos. |
 
 ## Page options
@@ -21,31 +30,32 @@ Add these to the URL:
 
 - `?loop`: play forever. It fades out and starts again.
 - `?bg=none`: transparent background, for layering over something else.
-- `?caption=grobegames.com`: adds a small line under the logo at the end.
-- `?calm`: the background stays still.
+- `?nologo`: just the bears, with no word logo.
+- `?calm`: the background stays still. The GIF uses this.
+- `?caption=TEXT`: a small line of text under everything at the end. The videos don't use it.
 
-Visitors who ask their system for reduced motion see the finished logo as a still image.
+Visitors who have reduced motion turned on in their system settings see a single still frame: the bears waving above the logo.
 
 ## Rebuilding
 
-Run these from the repo root.
+Run these from the repo root. They need Python 3 with Pillow, numpy, scipy and opencv-python-headless, and for recording, Playwright with Chromium plus ffmpeg.
 
 ```bash
-pip install Pillow numpy opencv-python-headless
-python3 bears-splash/build/extract_parts.py     # re-cut the parts from the logo
-node bears-splash/build/record.js               # re-record the videos (needs Playwright and ffmpeg)
-node bears-splash/build/record.js --stills 3,7  # or just a few PNG stills, for checking
+bash bears-splash/build/rig/build_rig.sh
 ```
 
-## Known limits of using the flat logo
+```bash
+python3 bears-splash/build/extract_parts.py && python3 bears-splash/build/clean_logo.py bears-splash/parts bears-splash/parts
+```
 
-- The hoodie areas the big G and E cover had to be invented, along with the
-  tops of the letters under the paws. They look fine in motion but are soft up close.
-- The brown bear's raised arm is bent at the elbow. That makes the high-five
-  more of a paw bump, and the burst and the "HIGH FIVE!" text sell it.
-- The bears can only bob, lean, step and lift their arms a little. They can't
-  turn around or swing their arms freely.
+```bash
+node bears-splash/build/record.js
+```
 
-All three go away with rig-ready art. That means each bear standing, facing
-mostly forward, arms slightly away from the body, nothing overlapping, on a
-transparent background. Arms and legs as separate layers would be even better.
+```bash
+node bears-splash/build/record.js --stills 3,7.9 --only post
+```
+
+The first command rebuilds the bear parts. The second re-cuts the logo pieces and cleans them; run `clean_logo.py` straight after `extract_parts.py`. The third re-records every video and the GIF. The last renders a few PNG stills, for checking.
+
+The page is not on the live homepage yet.

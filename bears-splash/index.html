@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Grobe Bears – splash animation (prototype)</title>
-<meta name="claude:search" content="An animated splash screen for Grobe Games: Papa Bear and Panda Bear walk in, notice each other, smile, give each other a real high five with a starburst, laugh, watch the GROBE GAMES logo drop in above them and wave at the viewer. Cut-out puppet animation with blinking, glances and changing expressions. Tap to replay.">
+<meta name="claude:search" content="An animated splash screen for Grobe Games: Papa Bear and Panda Bear walk in, notice each other, smile, give each other a real high five with a starburst, laugh, watch the GROBE GAMES logo hop into place below them and wave at the viewer. Cut-out puppet animation with blinking, glances and changing expressions. Tap to replay.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
@@ -29,18 +29,20 @@
 <script>
 /*
  * Grobe Bears splash, v2: a cut-out ("paper puppet") animation of the bears
- * from the waving-hello art (raw-art/bears/), with lowered arms from the model
- * sheets. build/extract_rig.py bakes the parts into rig/; rig/rig.js lists each
+ * from the waving-hello art (.claude/skills/grobe-bears/art/reference/), with lowered
+ * arms from the model sheets. build/rig/build_rig.sh bakes the parts into rig/; rig/rig.js lists each
  * part's place in the 928x1152 source picture, its pivot, stacking order, and
  * the face geometry (eyes, mouth) used for blinks, glances and expressions.
- * The GROBE letters, GAMES and the pill come from the logo (parts/).
+ * The GROBE letters, GAMES and the pill come from the logo (parts/); the word
+ * logo sits under the bears, its letters hopping up into place one by one
+ * (build/clean_logo.py cleans the letters cut from the logo-with-bears art).
  *
  * Everything is a pure function of time, renderAt(t), so the same code drives
  * the live page and the frame-by-frame recorder (build/record.js).
  *
  * URL options:  ?loop          play forever (fades out and restarts)
  *               ?bg=none       transparent background (for overlays)
- *               ?caption=TEXT  small line under the bears at the end, e.g. grobegames.com
+ *               ?caption=TEXT  small line under everything at the end (not used by the videos)
  *               ?calm          background does not drift (used for the GIF)
  *               ?nologo        bears only (no letters)
  *               ?record        no autoplay; exposes window.SPLASH for the recorder
@@ -94,7 +96,7 @@
   const DUR = 11.2;
   const T_STOP = 2.3;      // walk-in ends
   const T_HIT = 4.0;       // paws meet
-  const T_LOGO = 5.35;     // first letter starts falling
+  const T_LOGO = 5.35;     // first letter starts its hop
   const T_WAVE = 7.0;      // outer arms up to wave at the camera
   const LETTER_GAP = 0.13, LETTER_FALL = 0.36;
   const LETTERS = ['letter-g', 'letter-r', 'letter-o', 'letter-b', 'letter-e'];
@@ -110,11 +112,12 @@
   const MIRROR_C = { brown: 642, panda: 1290 };       // mirror axis for the inner arm (Papa's sits a little wide so his G shows)
   const OUT_SIGN = { brown: -1, panda: 1 };           // screen direction of each bear's outer side
   const STRIDE = 200;
-  // the logo sits above the bears: logo px -> rig px
-  const LOGO_S = 0.86;
-  const LOGO_M = new DOMMatrix().translate(480, 0).scale(LOGO_S).translate(-656, -238);
+  // the word logo sits under the bears' feet: logo px -> rig px (the G's top lands at LOGO_TOP)
+  const LOGO_S = 1.0, LOGO_TOP = 1095;
+  const LOGO_M = new DOMMatrix().translate(480, LOGO_TOP).scale(LOGO_S).translate(-656, -235);
+  const LOGO_BOTTOM = LOGO_TOP + (617 - 235) * LOGO_S;      // bottom of the pill
   // wide enough that the waving paws stay in frame
-  const FOCUS = NOLOGO ? { x: -110, y: 300, w: 1180, h: 800 } : { x: -110, y: -40, w: 1180, h: 1140 };
+  const FOCUS = NOLOGO ? { x: -110, y: 300, w: 1180, h: 800 } : { x: -110, y: 265, w: 1180, h: LOGO_BOTTOM + 45 - 265 };
   const FACE = RIG.faces;
   // closed-mouth line (rig px): philtrum top, corners and centre for a straight face
   const MOUTH = {
@@ -195,10 +198,10 @@
     const pose = track(t, [[4.9, 0], [5.4, 1, 'io'], [6.6, 1], [7.0, 0, 'io']]);
     st.head.rot += -2.2 * tw * pose;
 
-    // ---- logo: look up as the letters drop
-    const up = NOLOGO ? 0 : track(t, [[5.15, 0], [5.35, 1, 'out'], [6.25, 1], [6.55, 0]]);
-    st.ly -= 4 * up;
-    st.head.dy += -3 * up;
+    // ---- logo: glance down as the letters hop into place under their feet
+    const down = NOLOGO ? 0 : track(t, [[5.3 + ph * 0.5, 0], [5.5 + ph * 0.5, 1, 'out'], [6.3, 1], [6.6, 0]]);
+    st.ly += 3.5 * down;
+    st.head.dy += 2 * down;
 
     // ---- wave at the camera with the outer arm
     const outUp = track(t, [[T_WAVE - 0.35 + ph, 0], [T_WAVE + ph, 1, 'out'], [8.5 + ph, 1], [8.9 + ph, 0, 'io']]);
@@ -560,7 +563,14 @@
     const t0 = T_LOGO + i * LETTER_GAP;
     if (t < t0) return null;
     const a = (t - t0) / LETTER_FALL;
-    if (a < 1) return { dy: -900 * (1 - a * a), rot: (i % 2 ? 7 : -7) * (1 - a), sx: 0.95, sy: 1.07 };
+    if (a < 1) {
+      // a little hop: springs up out of its spot (growing from small), then drops back onto it
+      const RISE = 0.55;
+      const dy = a < RISE ? lerp(70, -55, E.out(a / RISE)) : lerp(-55, 0, E.in((a - RISE) / (1 - RISE)));
+      const g = clamp(a / RISE, 0, 1);
+      const sc = lerp(0.25, 1, E.out(g));
+      return { dy, rot: (i % 2 ? 6 : -6) * (1 - a), sx: sc * 0.96, sy: sc * 1.05, alpha: clamp(a / 0.2, 0, 1) };
+    }
     const s = t - t0 - LETTER_FALL;
     const sq = 0.15 * bump(s, 0, 0.11) - 0.05 * bump(s, 0.11, 0.3);
     const dy = -20 * bump(s, 0.08, 0.3) - 6 * bump(s, 0.3, 0.42);
@@ -599,7 +609,7 @@
       const ls = letterState(i, t);
       if (!ls) return;
       const [px, py] = LP[name].pivot;
-      putL(name, new DOMMatrix().translate(0, ls.dy).translate(px, py).rotate(ls.rot).scale(ls.sx, ls.sy).translate(-px, -py));
+      putL(name, new DOMMatrix().translate(0, ls.dy).translate(px, py).rotate(ls.rot).scale(ls.sx, ls.sy).translate(-px, -py), ls.alpha ?? 1);
     });
     for (const name of ['games', 'pill']) {
       const ps = popState(name, t);
@@ -642,7 +652,7 @@
       });
     }
   }
-  const TWINKLES = [[150, 40, 0.0], [820, 10, 0.55], [480, 330, 1.1], [-60, 400, 0.8], [1000, 420, 0.3]];   // kept clear of the raised paws
+  const TWINKLES = [[20, 1290, 0.0], [945, 1200, 0.55], [480, 350, 1.1], [-60, 400, 0.8], [1000, 420, 0.3]];   // clear of the raised paws and the logo
   function drawTwinkles(t) {
     if (t < 7.2) return;
     for (const [x, y, off] of TWINKLES) {
@@ -659,7 +669,7 @@
     ctx.font = '800 44px Nunito, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#6b3fb8';
-    ctx.fillText(CAPTION, 480, 1125 - 16 * (1 - ctx.globalAlpha));
+    ctx.fillText(CAPTION, 480, FOCUS.y + FOCUS.h + 45 - 16 * (1 - ctx.globalAlpha));
     ctx.restore();
   }
 
@@ -746,7 +756,7 @@
     requestAnimationFrame(frame);
   }
   ready.then(() => {
-    if (REDUCED) { renderAt(8.0); addEventListener('resize', () => renderAt(8.0)); return; }
+    if (REDUCED) { renderAt(8.4); addEventListener('resize', () => renderAt(8.4)); return; }   // waving, logo settled
     requestAnimationFrame(frame);
     canvas.addEventListener('click', () => { start = null; hint.classList.remove('show'); });
   });

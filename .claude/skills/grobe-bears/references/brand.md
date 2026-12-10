@@ -67,5 +67,12 @@ The character colors (fur, eyes, hoodie) are in SKILL.md.
 - Bears that look "too rotund" were rejected. Keep them sturdy, not round.
 - Logos on images should be larger.
 - For the studio intro, the owner wanted the logo with the two bears and the logo between them.
+- For the animated splash and social videos, the owner wanted the full word logo (GROBE, GAMES and the
+  "Play More. Grin More." pill) **under the bears, instead of a plain "grobegames.com" line**
+  (December 2026).
+- Both logo files have the bears' paws resting on the G and the E. For a word logo on its own, use
+  the cleaned letters in `bears-splash/parts/` (made by `bears-splash/build/clean_logo.py`). They
+  have the hidden letter tops rebuilt and see-through letter holes. Never use a raw cut, which
+  shows paw smudges and white holes on a colored background.
 - Text on an image should match the caption and be laid out neatly. For example, a plain line of
   text in a pill that wasn't centered vertically looked off next to playful lettering.

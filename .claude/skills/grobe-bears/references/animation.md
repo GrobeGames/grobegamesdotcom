@@ -6,12 +6,15 @@
 |---|---|
 | `bears-splash/index.html` | The animated splash: a canvas page that draws the story at any moment. `window.SPLASH.renderAt(t)` draws the frame for time t, so recording is exact. |
 | `bears-splash/rig/` | The bears cut into parts (WebP) plus `rig.js`/`rig.json`, which hold each part's position, pivot, layer order and face data. |
-| `bears-splash/parts/` | The logo letters, "GAMES" and the tagline pill, cut from the logo. |
+| `bears-splash/parts/` | The logo letters, "GAMES" and the tagline pill, cut from the logo and cleaned by `build/clean_logo.py` (the paws hid the tops of the G and E). |
 | `bears-splash/build/record.js` | Records videos, a GIF or still frames with Playwright and ffmpeg. |
 | `bears-splash/build/rig/build_rig.sh` | Rebuilds `rig/` from the original art in this skill (`stageA` → `stageB` → `msarm` → `stageC`). |
 
-Page options (add to the URL): `?loop`, `?bg=none` (transparent), `?caption=grobegames.com`, `?calm`
-(less motion), `?nologo`, `?record`.
+Page options (add to the URL): `?loop`, `?bg=none` (transparent), `?calm` (less motion), `?nologo`,
+`?record`, `?caption=TEXT` (not used: the owner prefers the word logo to a text line).
+
+The word logo sits **under** the bears' feet (`LOGO_M`, `LOGO_TOP`). Its letters hop up into place
+one by one, so they never fall across the bears, and the bears glance down at them.
 
 Recording:
 ```bash
@@ -105,6 +108,10 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    the original drawing riding along with a part: a hood-rim nub (`up_clip`), a sliver of paw outline
    in the shoulder cap. Also look for decorations that land beside a paw and read as a glitch, such
    as the background twinkles.
+13. **Look at logo pieces on a colored background before using them.** The letters cut from the
+   logo-with-bears art had paw smudges on the G and E, white in the letter holes and stray outline
+   specks. Above the bears these were half hidden, but as a standalone logo they stood out. Render
+   them on green or lavender at 2–4× to find them.
 
 ## Ideas this rig can do next
 

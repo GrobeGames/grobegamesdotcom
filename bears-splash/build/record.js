@@ -28,9 +28,9 @@ const UNTIL = Number(opt('until', 0));    // stop after this many seconds (test 
 const FPS = 30;
 
 const FORMATS = [
-  { key: 'post', w: 1080, h: 1350, query: 'caption=grobegames.com' },   // Instagram / Facebook feed (4:5)
-  { key: 'reel', w: 1080, h: 1920, query: 'caption=grobegames.com' },   // Reels / Stories / TikTok (9:16)
-  { key: 'wide', w: 1920, h: 1080, query: '' },                         // website / YouTube (16:9)
+  { key: 'post', w: 1080, h: 1350, query: '' },   // Instagram / Facebook feed (4:5)
+  { key: 'reel', w: 1080, h: 1920, query: '' },   // Reels / Stories / TikTok (9:16)
+  { key: 'wide', w: 1920, h: 1080, query: '' },   // website / YouTube (16:9)
 ];
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
