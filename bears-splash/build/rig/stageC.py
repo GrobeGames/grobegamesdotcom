@@ -58,11 +58,14 @@ CFG = {
                 torso_piv=(300, 1046), up_piv=(168, 688), dn_in_piv=(447, 640), dn_out_anchor=(163, 590),
                 ms='ms-arm-papa.png', ms_scale=1.30, ms_side='left', crease_trim=10, trim_rows=(744, 784),
                 up_clip=((144, 618), (156, 666), 615),
+                cap_off=-0.5, cap_edge=[(154, 600), (152, 612), (150.5, 620), (148, 627), (149, 633), (150, 640), (151.5, 646), (153.5, 652), (155, 657), (156, 661), (157, 666), (157, 672), (157.5, 678), (158, 684), (157, 690), (156.5, 694)],
                 eyes=[(290.5, 482.5, 16.5, 18.5), (375.0, 482.0, 13.5, 18.0)], mouth_win=(272, 536, 404, 612), nose_bottom=548,
                 lid_fur_dy=-16, iris_recolor=False),
   'panda': dict(id=2, pre='p', mirror_c=1290, side_outer=1, leg_piv=[(585, 908), (728, 908)], head_piv=(630, 662),
                 torso_piv=(660, 1046), up_piv=(783, 700), dn_in_piv=(508, 652), dn_out_anchor=(788, 604),
                 ms='ms-arm-panda.png', ms_scale=1.36, ms_side='right',
+                cap_edge=[(795, 636), (795, 648), (794, 655), (795, 661), (794, 667), (792.5, 674), (790.5, 680), (789.5, 686), (788.5, 692), (787.5, 698), (787, 702)],
+                cap_off=0.5, up_clip_poly=[(791, 656), (791, 660), (792, 666), (790, 672), (787.5, 678), (787, 684), (786.5, 690), (786, 694)],
                 eyes=[(577.0, 510.5, 15.5, 17.5), (663.0, 511.0, 19.0, 19.0)], mouth_win=(578, 558, 700, 632), nose_bottom=566,
                 lid_fur_dy=0, iris_recolor=False),
 }
@@ -414,11 +417,23 @@ for name, c in CFG.items():
         line_x = lx0 + (YY - ly0) * (lx1 - lx0) / (ly1 - ly0) + 3.5
         keep = np.where(YY >= ytop, np.clip(line_x + 0.5 - XX, 0, 1), 1.0)
         a = (a * keep).astype(np.uint8)
+    # (panda) the same: a sliver of hoodie past the sleeve's body-side outline, near the shoulder
+    if c.get('up_clip_poly'):
+        q = c['up_clip_poly']; qy = np.array([v[1] for v in q]); qx = np.array([v[0] for v in q])
+        exq = np.interp(YY[:, 0], qy, qx)[:, None]
+        inr = (YY >= qy[0]) & (YY <= qy[-1])
+        keep = np.where(inr, np.clip(XX - (exq - 0.5) + 0.5, 0, 1), 1.0)
+        a = (a * keep).astype(np.uint8)
     # soften the straight cut where the sleeve root meets the hoodie (only over solid torso)
     cutb = up & dil(m['torso'] & ~up, 2)
     dist = cv2.distanceTransform((~cutb).astype(np.uint8), cv2.DIST_L2, 5)
     fade = np.where((torso_a > 250) | (cap_a > 250), np.clip(dist / 12.0, 0, 1), 1.0)
-    a_solid = a.copy()                                   # for while the arm swings in, off the body
+    a_solid = a.copy()
+    # while the raised drawing is swung down: the root part below the shoulder pivot only ever moves
+    # into the body, so it keeps its soft edge (a hard edge shows as a straight seam line); above the
+    # pivot it moves out over the background, so there it stays solid (no see-through)
+    fade_s = np.where(YY >= c['up_piv'][1] - 4, fade, 1.0)
+    a_semi = (a_solid * fade_s).astype(np.uint8)
     a = (a * fade).astype(np.uint8)
     # split off the paw so the wave can bend at the wrist: the paw is drawn first and the cuff
     # (with its top outline) laps over the paw's base, which runs on down under the cuff
@@ -454,7 +469,35 @@ for name, c in CFG.items():
     export(f'{pre}-paw-up', paw_rgb, paw_a, (wx, wy), 44, name)
     sleeve_a = np.where(paw_m, 0, a).astype(np.uint8)
     export(f'{pre}-arm-up', rgb, sleeve_a, c['up_piv'], 45, name)
-    export(f'{pre}-arm-up-x', rgb, np.where(paw_m, 0, a_solid).astype(np.uint8), c['up_piv'], 45, name)
+    export(f'{pre}-arm-up-s', rgb, np.where(paw_m, 0, a_semi).astype(np.uint8), c['up_piv'], 45, name)
+    # trimmed shoulder cap, for while the raised drawing is swung down (the solid sleeve is on then):
+    # the full cap ends in a point of hood rim and a straight cut under the sleeve, which show once the
+    # sleeve rotates away. Cut it just outside the drawn outline where the sleeve meets the shoulder,
+    # so what shows is that drawn shoulder line, joined to the sleeve.
+    ce = c['cap_edge']
+    cy = np.array([q[1] for q in ce]); cxs = np.array([q[0] for q in ce])
+    rows_ce = (YY >= cy[0]) & (YY <= cy[-1])
+    ex = np.interp(YY[:, 0], cy, cxs)[:, None]
+    off = c['cap_off']
+    gone = rows_ce & ((XX < ex + off) if name == 'brown' else (XX > ex + off))
+    capt_rgb, capt_a = cap_rgb.copy(), cap_a.copy()
+    capt_a[gone] = 0                                     # (the cut runs along the art's own outline, so it keeps that edge)
+    # ...plus a rounded joint of sleeve fabric round the shoulder pivot: as the sleeve swings down, a thin
+    # V opens between its outline and the shoulder line, which reads as the arm coming away from the
+    # body. The joint fills it, its outlined arc taking the shoulder line round into the sleeve.
+    R = 27.0
+    pxv, pyv = c['up_piv']
+    dpv = np.hypot(XX - pxv, YY - pyv)
+    disc = gone & (dpv <= R + 0.5)
+    capt_rgb[disc] = RGB[disc]
+    capt_a = np.where(disc, np.maximum(capt_a, (np.clip(R + 0.5 - dpv, 0, 1) * 255).astype(np.uint8)), capt_a).astype(np.uint8)
+    angs = np.linspace(-np.pi / 2, -np.pi, 48) if name == 'brown' else np.linspace(-np.pi / 2, 0, 48)
+    arc = [(pxv + (R - 1.2) * np.cos(t), pyv + (R - 1.2) * np.sin(t)) for t in angs]
+    arc = [q for q in arc if gone[int(round(q[1])), int(round(q[0]))]]
+    if len(arc) >= 2:
+        kept2 = capt_a > 0
+        outline(capt_rgb, capt_a, arc, 3.0); capt_a[~kept2] = 0
+    export(f'{pre}-shoulder-up-t', capt_rgb, capt_a, c['torso_piv'], 44, name)
 
     export(f'{pre}-arm-out', arm['soft_rgb'], arm['soft_a'], arm['pivot'], 31, name)
     export(f'{pre}-arm-out-x', arm['crisp_rgb'], arm['crisp_a'], arm['pivot'], 31, name)

@@ -281,9 +281,16 @@
   // the torso is slim at the shoulder to fit the lowered sleeve; a raised sleeve needs the art's
   // fuller shoulder, so fade that piece in as the arm comes up (mirrored for the inner arm)
   function drawShoulder(b, st, body, inner) {
-    const k = (inner ? st.armIn : st.armOut).up >= 0.95 ? 1 : 0;   // switches on as the sleeve lands (any fade looks ghostly)
-    if (k <= 0) return;
-    put(PRE[b] + '-shoulder-up', inner ? DOMMatrix.fromMatrix(body).translate(MIRROR_C[b], 0).scale(-1, 1) : body, k);
+    // the art's raised-arm shoulder, on whenever the raised drawing is in use, so the sleeve always
+    // joins the body (without it a straight seam shows at the sleeve root while the arm is part-way).
+    // Near rest the full cap, which the sleeve's soft root melts into; once the sleeve swings down,
+    // the cap trimmed along the drawn shoulder line (the full one has a hood-rim point and a straight
+    // cut that would show). Never faded: a fade looks ghostly.
+    const up = (inner ? st.armIn : st.armOut).up;
+    if (up < 0.5) return;
+    const lower = (1 - up) * 2 * 50;
+    put(PRE[b] + (lower < 6 ? '-shoulder-up' : '-shoulder-up-t'),
+        inner ? DOMMatrix.fromMatrix(body).translate(MIRROR_C[b], 0).scale(-1, 1) : body);
   }
 
   // an arm is one of two drawings, lowered or raised; they swap mid-swing
@@ -312,10 +319,9 @@
       // the paw waves from the wrist; it sits behind the cuff, which hides the joint
       const pw = PRE[b] + '-paw-up';
       put(pw, rotAbout(m, P[pw].pivot, a.wave));
-      put(PRE[b] + '-arm-up', m);
-      // while it swings in, the sleeve root is off the body: use the solid-edged drawing until it lands
-      const solid = clamp((lower - 2) / 4, 0, 1);
-      if (solid > 0) put(PRE[b] + '-arm-up-x', m, solid);
+      // near rest the sleeve root melts into the full shoulder cap; swung down, its upper root moves out
+      // over the background, so that part is drawn solid (swaps in the same frame as the trimmed cap)
+      put(PRE[b] + (lower < 6 ? '-arm-up' : '-arm-up-s'), m);
     }
   }
 

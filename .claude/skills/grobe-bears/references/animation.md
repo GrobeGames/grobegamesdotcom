@@ -42,8 +42,14 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
   shoulder as a see-through ghost. The raised drawing then comes in 50° low.
 - **Waving paw**: the raised paw is its own part (`*-paw-up`), cut off at the top of the cuff and
   pivoting at the wrist. Its base runs on down, hidden under the cuff, so tipping it never opens a
-  gap. While the arm swings up or down, a solid copy of the sleeve (`*-arm-up-x`) is drawn, so its
-  soft root never shows see-through.
+  gap.
+- **Raised arm swung part-way down**: the art's raised-arm shoulder stays on the whole time the raised
+  drawing is used, so the sleeve always meets the body.
+  - Near rest it's the full `*-shoulder-up`, and the sleeve's soft root melts into it.
+  - Beyond 6°, `*-shoulder-up-t` takes over. It is trimmed along the drawn shoulder line, losing the
+    hood-rim point and straight cut, and has a small rounded joint of sleeve fabric round the pivot.
+  - The sleeve beyond 6° is `*-arm-up-s`: soft at the root below the pivot (that part only moves into
+    the body), solid above it (that part moves out over the background).
 - **Hidden areas**: the torso sides under the arms are rebuilt by mirroring the clean side, then
   given proper outlines. The legs are extended up under the hoodie so stepping never shows a gap.
 - **Face**:
@@ -87,7 +93,15 @@ Formats: post 1080×1350, reel 1080×1920, wide 1920×1080, GIF 540×675.
    thin when raising"). A drawing made for one pose can't simply be rotated far from it. Rotated
    45–70°, the hanging arm's pointed top read as a thin cone. Build a variant for the far poses with
    a full-width upper arm and a ball-joint shoulder, and pivot at the joint's centre.
-11. **Step through the arm frame by frame at 2×**, both lifting and lowering. Look for stray bits of
+11. **An arm must never look detached** (owner feedback: "his arm briefly appears disconnected"). When
+   a joint opens, check for:
+   - a straight seam where a cut edge sits over the body
+   - a thin V opening between the sleeve's outline and the shoulder line
+   - see-through specks where a soft edge leaves the body
+
+   Fill the joint with a rounded piece of the same fabric centred on the pivot, and keep the shoulder
+   piece on for the whole move.
+12. **Step through the arm frame by frame at 2×**, both lifting and lowering. Look for stray bits of
    the original drawing riding along with a part: a hood-rim nub (`up_clip`), a sliver of paw outline
    in the shoulder cap. Also look for decorations that land beside a paw and read as a glitch, such
    as the background twinkles.
