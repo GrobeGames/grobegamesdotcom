@@ -22,6 +22,14 @@ K = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1
 dil = lambda m, r: cv2.dilate(m.astype(np.uint8), K(r)).astype(bool)
 ero = lambda m, r: cv2.erode(m.astype(np.uint8), K(r)).astype(bool)
 
+def fill_holes(m):
+    """The mask plus everything it encloses."""
+    inv = (~m).astype(np.uint8)
+    _, lab = cv2.connectedComponents(inv, connectivity=4)
+    outside = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    return m | ((inv > 0) & ~np.isin(lab, outside))
+
+
 def telea(rgb, fill, radius=7):
     return cv2.inpaint(rgb, fill.astype(np.uint8) * 255, radius, cv2.INPAINT_TELEA)
 
@@ -571,6 +579,9 @@ for name, c in CFG.items():
     n, lab, st, cen = cv2.connectedComponentsWithStats(mouth.astype(np.uint8), connectivity=8)
     big = np.argsort(-st[1:, cv2.CC_STAT_AREA])[:3] + 1
     mouth = np.isin(lab, big[st[big, cv2.CC_STAT_AREA] > 25])
+    # the whole opening: the tongue's light highlights fail the colour test, and left out they stayed in as pink
+    # sources for the fill (a pink smudge under the closed mouth)
+    mouth = fill_holes(dil(mouth, 2) & win) & win & ~purple
     fillm = dil(mouth, 4) & win & hd & ~purple
     patch = rgb.copy()
     src_bad = purple | ~hd                            # never pull hoodie colours into the muzzle

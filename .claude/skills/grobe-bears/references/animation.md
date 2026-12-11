@@ -19,8 +19,9 @@ Page options (add to the URL): `?loop`, `?idle`, `?bg=none` (transparent), `?cal
 logo, a head tilt, blinks, breathing. The cycle starts from the story's last frame and loops without a
 seam, so it records as a loop (`record.js --idle`). Keep every idle event inside the cycle, and keep
 anything that repeats (breathing, twinkles, the logo's shine, the background) at a whole number of
-repeats per cycle. The bears keep the open smile in the idle: the closed-mouth patch lets the tongue
-show through as a pink smudge when it's held.
+repeats per cycle. The closed-mouth patch (`stageC.py`) covers the whole mouth opening, holes filled: the
+tongue's light highlights fail its colour test, and when they were left out they bled pink into the fill
+(a pink smudge under the closed mouth, fixed December 2026).
 
 **Where it's used.** The grobegames.com homepage hero (the story, then the idle; tap to wave; the logo
 picture for reduced motion and no JavaScript) and Silly Retro Arcade's 4-second intro (3.2–8.4 s of

@@ -234,8 +234,7 @@ export function createBears(canvas, opts = {}) {
 
   // The idle: a cycle of IDLE_P seconds that starts where the story ends, so it continues the last frame
   // and loops seamlessly. The bears look at each other and share a giggle, glance off to the side, admire the
-  // logo, tilt a head, blink, breathe; the open smile stays (the closed-mouth patch lets the tongue show through
-  // when held). Every event sits inside the cycle (none runs over
+  // logo, tilt a head, blink, breathe; they keep the open smile. Every event sits inside the cycle (none runs over
   // its end) and everything else (breathing, twinkles, the logo's shine, the background) repeats within it.
   function idleState(b, st, u, focus) {
     const tw = TOWARD[b], I = IDLE[b];

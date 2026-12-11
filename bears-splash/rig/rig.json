@@ -304,10 +304,10 @@
   },
   {
    "name": "b-mouth-closed",
-   "x": 275,
-   "y": 541,
-   "w": 128,
-   "h": 75,
+   "x": 273,
+   "y": 539,
+   "w": 132,
+   "h": 77,
    "pivot": [
     0.0,
     0.0
@@ -319,9 +319,9 @@
   {
    "name": "p-mouth-closed",
    "x": 574,
-   "y": 559,
-   "w": 103,
-   "h": 77,
+   "y": 557,
+   "w": 105,
+   "h": 79,
    "pivot": [
     0.0,
     0.0
@@ -512,9 +512,9 @@
    "head": "b-head",
    "mouth": {
     "patch": "b-mouth-closed",
-    "left": 283,
-    "right": 394,
-    "top": 549,
+    "left": 281,
+    "right": 396,
+    "top": 547,
     "bottom": 611
    }
   },
@@ -569,8 +569,8 @@
    "mouth": {
     "patch": "p-mouth-closed",
     "left": 578,
-    "right": 668,
-    "top": 567,
+    "right": 670,
+    "top": 565,
     "bottom": 631
    }
   }
