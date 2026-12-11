@@ -14,6 +14,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    /* The Grobe Bears animation takes the logo picture's place in the hero, unless the visitor asks for less
+       motion. They, and browsers without JavaScript or modules, keep the picture. */
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('bears-live');
+  </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -185,6 +190,20 @@
       animation: fadeIn 1s ease, float 6s ease-in-out 1s infinite;
       filter: drop-shadow(0 8px 32px rgba(123, 47, 190, 0.12));
     }
+    /* The bears (bears-splash/bears.js): the full hero width, so they walk in from the sides; the story plays
+       once, then they idle. The box is reserved from the first paint, so nothing below it jumps. */
+    .hero-bears {
+      display: none;
+      width: calc(100% + 48px);          /* edge to edge, past the hero's side padding */
+      margin: 0 -24px;
+      height: clamp(380px, 64vh, 560px);
+      position: relative;
+      z-index: 1;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bears-live .hero-bears { display: block; }
+    .bears-live .hero-logo { display: none; }
 
     /* ===== WORD MEADOW SPOTLIGHT ===== */
     @keyframes pippyFly {
@@ -840,6 +859,7 @@
       .nav-new { display: none; }
       .hero { padding: 144px 16px 28px; }
       .hero-logo { width: 95%; max-width: 380px; }
+      .hero-bears { height: calc((100vw - 32px) * 1.065); width: calc(100% + 32px); margin: 0 -16px; }
       .wm-spotlight { padding: 12px 16px 56px; }
       .wm-spot-inner {
         grid-template-columns: 1fr;
@@ -876,6 +896,7 @@
       .nav-logo { font-size: 15px; }
       .pippy-about, .pippy-cards { display: none; }
       .hero { padding: 136px 12px 24px; }
+      .hero-bears { height: calc((100vw - 24px) * 1.065); width: calc(100% + 24px); margin: 0 -12px; }
       .about { padding: 48px 12px; }
       .about p { font-size: 15px; }
       .cards-section { padding: 44px 12px 52px; }
@@ -909,6 +930,8 @@
       alt="Grobe Games logo — two bear mascots in purple hoodies flanking the Grobe Games text, with the motto Play More. Grin More."
       class="hero-logo"
     >
+    <canvas class="hero-bears" id="hero-bears" role="img"
+      aria-label="Papa Bear and Panda Cub, the Grobe Games bears in purple hoodies, give each other a high five and wave above the Grobe Games logo: Play More. Grin More."></canvas>
   </section>
 
   <!-- WORD MEADOW SPOTLIGHT -->
@@ -1185,6 +1208,24 @@
 
     document.querySelectorAll('.animate').forEach(el => observer.observe(el));
   </script>
+
+  <!-- The Grobe Bears in the hero (bears-splash/): the story once, then they idle. Tap them to wave. -->
+  <script src="bears-splash/rig/rig.js" defer></script>
+  <script src="bears-splash/parts/parts.js" defer></script>
+  <script type="module">
+    import { createBears } from './bears-splash/bears.js';
+    const root = document.documentElement, canvas = document.getElementById('hero-bears');
+    if (root.classList.contains('bears-live')) {
+      const bears = createBears(canvas, { base: 'bears-splash/', background: false });
+      bears.ready.then(() => {
+        bears.play();
+        // no drawing while the hero is scrolled out of view (and the story waits for it)
+        new IntersectionObserver(([e]) => (e.isIntersecting ? bears.resume() : bears.pause())).observe(canvas);
+        canvas.addEventListener('click', () => bears.wave());
+      }).catch(() => root.classList.remove('bears-live'));      // the logo picture comes back
+    }
+  </script>
+  <script nomodule>document.documentElement.classList.remove('bears-live');</script>
 
 </body>
 </html>

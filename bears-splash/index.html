@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Grobe Bears – splash animation</title>
+<meta name="claude:search" content="An animated splash screen for Grobe Games: Papa Bear and Panda Cub walk in, notice each other, smile, give each other a real high five with a starburst, laugh, watch the GROBE GAMES logo hop into place below them and wave at the viewer. Cut-out puppet animation with blinking, glances and changing expressions. Tap to replay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #efe6fb; }
+  body.transparent { background: transparent; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+  .hint {
+    position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none;
+    font: 800 14px/1.2 Nunito, system-ui, sans-serif; color: #6b4fa0; opacity: 0; transition: opacity .6s;
+  }
+  .hint.show { opacity: .75; }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img"
+  aria-label="Papa Bear and Panda Cub walk in, give each other a high five, and wave under the Grobe Games logo."></canvas>
+<div class="hint" id="hint">Tap to replay</div>
+<script src="rig/rig.js"></script>
+<script src="parts/parts.js"></script>
+<script type="module">
+/*
+ * Grobe Bears splash: the player (bears.js) full window. Tap to replay the story.
+ *
+ * URL options:  ?loop          play the story forever (fades out and restarts)
+ *               ?idle          start in the idle that follows the story
+ *               ?bg=none       transparent background (for overlays)
+ *               ?caption=TEXT  small line under everything at the end (not used by the videos)
+ *               ?calm          background does not drift (used for the GIF)
+ *               ?nologo        bears only (no letters)
+ *               ?record        no autoplay; exposes window.SPLASH for the recorder (build/record.js)
+ */
+import { createBears } from './bears.js';
+const params = new URLSearchParams(location.search);
+const RECORD = params.has('record');
+const TRANSPARENT = params.get('bg') === 'none';
+if (TRANSPARENT) document.body.classList.add('transparent');
+const canvas = document.getElementById('stage');
+const bears = createBears(canvas, {
+  background: !TRANSPARENT, caption: params.get('caption') || '', calm: params.has('calm'),
+  nologo: params.has('nologo'), loop: params.has('loop'), dpr: RECORD ? 1 : 0,
+});
+window.SPLASH = bears;
+if (!RECORD) {
+  const hint = document.getElementById('hint');
+  const DUR = bears.duration;
+  const story = () => bears.play({
+    from: params.has('idle') ? DUR : 0, loop: params.has('loop'), to: params.has('loop') ? DUR : Infinity,
+    onFrame: t => hint.classList.toggle('show', !params.has('loop') && t > DUR - 1),
+  });
+  bears.ready.then(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {      // waving, logo settled
+      bears.renderAt(8.4); addEventListener('resize', () => bears.renderAt(8.4)); return;
+    }
+    story();
+    canvas.addEventListener('click', () => { hint.classList.remove('show'); story(); });
+  });
+}
+</script>
+</body>
+</html>
