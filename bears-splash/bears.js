@@ -85,16 +85,18 @@ export function createBears(canvas, opts = {}) {
   const LETTERS = ['letter-g', 'letter-r', 'letter-o', 'letter-b', 'letter-e'];
   const landTime = i => T_LOGO + i * LETTER_GAP + LETTER_FALL;
   // the idle after the story (see idleState): [start, end, look x (toward the other bear = 1), look y (down = 1),
-  // head turn (deg, toward the other bear), head drop] for each glance
+  // head turn (deg, toward the other bear), head drop] for each glance; hush: [start, end] of a closed-mouth smile
   const IDLE_P = 14;
   const IDLE = {
     brown: {
       blinks: [0.9, 4.3, 4.55, 8.2, 11.7],
       looks: [[1.6, 3.5, 1, 0, 2.5, 0], [5.5, 7.3, -1, -0.35, -2, 0], [9.4, 10.7, 0, 1, 0, 2]],
+      hush: [5.8, 7.5],
     },
     panda: {
       blinks: [0.4, 3.65, 6.9, 7.15, 10.9, 12.8],
       looks: [[1.8, 3.6, 1, 0, 2.5, 0], [4.6, 6.0, -1, -0.45, -2, 0], [8.0, 9.5, 0, 1, 0, 2], [11.1, 12.4, 0, 0, 3, 0]],
+      hush: [11.0, 12.7],
     },
   };
   const GIGGLE = [2.2, 3.2];         // both at once, while they look at each other
@@ -234,8 +236,9 @@ export function createBears(canvas, opts = {}) {
 
   // The idle: a cycle of IDLE_P seconds that starts where the story ends, so it continues the last frame
   // and loops seamlessly. The bears look at each other and share a giggle, glance off to the side, admire the
-  // logo, tilt a head, blink, breathe; they keep the open smile. Every event sits inside the cycle (none runs over
-  // its end) and everything else (breathing, twinkles, the logo's shine, the background) repeats within it.
+  // logo, tilt a head, blink, breathe, and each rests in a closed-mouth smile once (at different times). Every
+  // event sits inside the cycle (none runs over its end) and everything else (breathing, twinkles, the logo's
+  // shine, the background) repeats within it.
   function idleState(b, st, u, focus) {
     const tw = TOWARD[b], I = IDLE[b];
     const env = (t0, t1, rise = 0.25, fall = 0.3) => track(u, [[t0, 0], [t0 + rise, 1, 'out'], [t1 - fall, 1], [t1, 0]]);
@@ -256,6 +259,8 @@ export function createBears(canvas, opts = {}) {
       st.bob += -1.6 * Math.abs(Math.sin(2 * Math.PI * 2.4 * (u - g0))) * g;
     }
     for (const tb of I.blinks) st.blink = Math.max(st.blink, Math.min(1, 1.6 * bump(u, tb, tb + 0.16)));
+    const [h0, h1] = I.hush;
+    st.open = Math.min(st.open, 1 - track(u, [[h0, 0], [h0 + 0.14, 1, 'io'], [h1 - 0.14, 1], [h1, 0, 'io']]));
   }
 
   // a wave at the viewer on request (wave()): the same friendly hand wave as in the story
