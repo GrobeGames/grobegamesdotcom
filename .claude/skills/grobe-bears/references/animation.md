@@ -16,7 +16,8 @@ Page options (add to the URL): `?loop`, `?idle`, `?bg=none` (transparent), `?cal
 
 **The story and the idle.** The story runs 11.2 s. After it, the bears idle forever in a 14 s cycle
 (`IDLE`, `idleState`): looks at each other with a shared giggle, glances to the side, a look down at the
-logo, a head tilt, blinks, breathing. The cycle starts from the story's last frame and loops without a
+logo, a head tilt, blinks, breathing, and one closed-mouth smile each (`hush`, at different times; the
+mouth swaps in about 0.14 s, since a slower crossfade shows a double mouth). The cycle starts from the story's last frame and loops without a
 seam, so it records as a loop (`record.js --idle`). Keep every idle event inside the cycle, and keep
 anything that repeats (breathing, twinkles, the logo's shine, the background) at a whole number of
 repeats per cycle. The closed-mouth patch (`stageC.py`) covers the whole mouth opening, holes filled: the

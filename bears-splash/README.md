@@ -8,7 +8,8 @@ runs about 11 seconds.
 
 After the story the bears idle for as long as the page is open. They look at
 each other and share a giggle, glance off to the side, admire the logo, tilt a
-head, blink and breathe. The idle is a 14-second cycle that picks up from the
+head, blink and breathe, and each rests in a closed-mouth smile for a moment.
+The idle is a 14-second cycle that picks up from the
 story's last frame and loops without a seam.
 
 It's a cut-out ("paper puppet") animation of the bears' own artwork, drawn on a
