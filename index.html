@@ -262,12 +262,6 @@
       animation: pippyFly 5.5s ease-in-out infinite;
       filter: drop-shadow(0 6px 12px rgba(31, 92, 42, 0.2));
     }
-    .pippy-about {
-      width: 108px;
-      right: 6%;
-      top: 34px;
-      animation-duration: 6.5s;
-    }
     .pippy-cards {
       width: 96px;
       left: 4%;
@@ -430,14 +424,46 @@
     }
 
     /* ===== ABOUT ===== */
-    .about {
-      padding: 100px 24px;
-      text-align: center;
+    .family-link {
       position: relative;
+      display: inline-block;
+      padding: 10px 0;
+      margin-top: 6px;
+      font: 700 clamp(15px, 1.25vw, 18px)/1.45 "Studio Outfit", sans-serif;
+      color: var(--purple-dark);
+      text-decoration: none;
+      text-wrap: balance;
+    }
+    .family-link:hover, .family-link:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+    .about {
+      padding: 88px 24px;
+      background: linear-gradient(125deg, #fff7df 0%, #fff 43%, #f7efff);
     }
     .about-inner {
-      max-width: 720px;
+      max-width: 1040px;
       margin: 0 auto;
+      display: grid;
+      grid-template-columns: 38% 1fr;
+      align-items: center;
+      gap: 7%;
+    }
+    .family-photo {
+      padding: 12px 12px 18px;
+      background: white;
+      box-shadow: 0 14px 44px #39115324;
+      border-radius: 10px;
+      transform: rotate(-3deg);
+      text-align: center;
+    }
+    .family-photo img { display: block; width: 100%; height: auto; border-radius: 4px; }
+    .family-photo figcaption { margin-top: 13px; font-weight: 900; color: var(--purple-dark); }
+    .about h2 { text-wrap: balance; }
+    .about p + p { margin-top: 14px; }
+    .about a { color: var(--purple-dark); font-weight: 800; text-underline-offset: 3px; }
+    @media (max-width: 760px) {
+      .about-inner { grid-template-columns: 1fr; gap: 36px; max-width: 520px; padding-inline: 8px; }
+      .family-photo { width: min(84%, 310px); margin: auto; }
+      .about h2 { font-size: clamp(29px, 7vw, 36px); }
     }
     .section-label {
       display: inline-block;
@@ -462,11 +488,9 @@
       background-clip: text;
     }
     .about p {
-      font-size: 19px;
-      color: var(--gray);
-      line-height: 1.85;
-      max-width: 600px;
-      margin: 0 auto;
+      font-size: 18px;
+      color: #464158;
+      line-height: 1.65;
     }
     .highlight {
       color: var(--purple);
@@ -775,7 +799,6 @@
       .wm-spot-copy p.wm-spot-desc { font-size: 15.5px; margin-left: auto; margin-right: auto; }
       .wm-spot-actions { justify-content: center; }
       .wm-spot-tag { font-size: 16px; }
-      .pippy-about { width: 68px; right: 3%; top: 12px; }
       .pippy-cards { width: 62px; left: 2%; bottom: 12px; }
       .section-title { font-size: 28px; }
       .about { padding: 64px 16px; }
@@ -792,7 +815,7 @@
       .footer-col a { font-size: 13px; }
     }
     @media (max-width: 380px) {
-      .pippy-about, .pippy-cards { display: none; }
+      .pippy-cards { display: none; }
       .hero { padding: 136px 12px 24px; }
       .hero-bears { height: 68vw; width: calc(100% + 24px); margin: 0 -12px; }
       .about { padding: 48px 12px; }
@@ -851,7 +874,8 @@
       class="hero-logo"
     >
     <canvas class="hero-bears" id="hero-bears" role="img"
-      aria-label="Papa Bear and Panda Cub, the Grobe Games bears in purple hoodies, give each other a high five and wave above the Grobe Games logo: Play More. Grin More."></canvas>
+      aria-label="Papa Bear and Panda Bear, the Grobe Games bears in purple hoodies, give each other a high five and wave above the Grobe Games logo: Play More. Grin More."></canvas>
+    <div><a class="family-link" href="#about">Meet the dad and daughter behind the bears <span aria-hidden="true">↓</span></a></div>
   </section>
 
   <!-- ONE MORE ESCAPE -->
@@ -990,16 +1014,21 @@
   </section>
 
   <!-- ABOUT -->
-  <section class="about" id="about">
-    <img class="pippy-accent pippy-about pippy" src="pippy/stand-1.png" alt="" aria-hidden="true">
-    <div class="about-inner animate">
-      <span class="section-label">Who We Are</span>
-      <h2 class="section-title">A <span>Father &amp; Daughter</span> Game Studio</h2>
-      <p>
-        We're on a mission to bring more
-        <span class="highlight">joy and happiness</span> into the world &mdash; one game at a time.
-        We believe play is powerful, laughter is contagious, and everyone deserves a reason to grin.
-      </p>
+  <section class="about" id="about" aria-labelledby="family-title">
+    <div class="about-inner">
+      <figure class="family-photo">
+        <img src="studio-family.webp" width="928" height="1152" loading="lazy"
+          alt="Two bears in purple hoodies high-five at their desks beside a honeycomb puzzle and a sketch of Pippy.">
+        <figcaption>Papa Bear &amp; Panda Bear</figcaption>
+      </figure>
+      <div>
+        <span class="section-label">Meet Grobe Games</span>
+        <h2 class="section-title" id="family-title">A <span>father &amp; daughter</span> game studio</h2>
+        <p>See those two bears in purple hoodies? That’s us. We’re a dad and daughter who make games together. Around here, we go by Papa Bear and Panda Bear.</p>
+        <p>Our first game, <a href="games.html#photon-light-quest">Photon Light Quest</a>, asks you to guide a beam of light with mirrors. In <a href="word-meadow/">Word Meadow</a>, you hunt for words in a honeycomb.</p>
+        <p>Our family loves escape rooms, especially when one person spots a clue and someone else knows exactly what to do with it. We’re bringing that feeling home with <a href="https://onemoreescape.com/">One More Escape</a>, coming in early 2027.</p>
+        <p>Our mission is to bring a little more <span class="highlight">joy and happiness</span> into the world, one game at a time.</p>
+      </div>
     </div>
   </section>
 
