@@ -75,90 +75,6 @@
       transform: translateY(0);
     }
 
-    /* ===== NAV ===== */
-    body > nav {
-      position: fixed;
-      top: 0;
-      width: 100%;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(123, 47, 190, 0.06);
-      z-index: 100;
-      padding: 16px 0;
-    }
-    .nav-inner {
-      max-width: 1100px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 24px;
-    }
-    .nav-logo {
-      font-weight: 900;
-      font-size: 20px;
-      color: var(--purple);
-      letter-spacing: -0.5px;
-      text-decoration: none;
-      transition: opacity var(--transition);
-    }
-    .nav-logo:hover { opacity: 0.8; }
-    .nav-links {
-      display: flex;
-      gap: 32px;
-      list-style: none;
-    }
-    .nav-links a {
-      text-decoration: none;
-      color: var(--dark);
-      font-weight: 700;
-      font-size: 15px;
-      transition: color var(--transition);
-      position: relative;
-    }
-    .nav-links a::after {
-      content: '';
-      position: absolute;
-      bottom: -4px;
-      left: 0;
-      width: 0;
-      height: 2.5px;
-      background: linear-gradient(90deg, var(--purple), var(--purple-light));
-      border-radius: 2px;
-      transition: width 0.3s ease;
-    }
-    .nav-links a:hover { color: var(--purple); }
-    .nav-links a:hover::after { width: 100%; }
-    .nav-links a.active { color: var(--purple); }
-    .nav-links a.active::after { width: 100%; }
-
-    .nav-links a.nav-highlight {
-      color: #2F7A38;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .nav-links a.nav-highlight::after {
-      background: linear-gradient(90deg, #2F7A38, #8FD16A);
-    }
-    .nav-links a.nav-highlight:hover { color: #1F5C2A; }
-    .nav-links a.nav-books { display: inline-flex; align-items: center; gap: 6px; }
-    .nav-links a.nav-rw { color: #1a2744; }
-    .nav-links a.nav-rw::after { background: linear-gradient(90deg, #1a2744, #c8a44e); }
-    .nav-links a.nav-rw:hover { color: #1a2744; }
-    .nav-new {
-      font-size: 9px;
-      font-weight: 900;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: #4A3708;
-      background: linear-gradient(135deg, #F7C948, #E0A81C);
-      padding: 2px 7px;
-      border-radius: 20px;
-      line-height: 1.5;
-    }
-
     /* ===== PAGE HERO ===== */
     .page-hero {
       padding: 140px 24px 60px;
@@ -626,25 +542,7 @@
       .pippy-hero { width: 68px; top: 104px; right: 4%; }
       .pippy-meadow { width: 76px; bottom: 12px; left: 2%; }
     }
-    /* Tablets: seven menu links don't fit beside the logo, so the logo sits above one centered row. */
-    @media (min-width: 601px) and (max-width: 960px) {
-      body > nav { padding: 14px 0; }
-      .nav-inner { flex-direction: column; gap: 10px; }
-      .nav-links { gap: 8px 18px; justify-content: center; flex-wrap: wrap; }
-      .nav-links a { font-size: 14px; }
-    }
-    @media (min-width: 601px) and (max-width: 760px) {
-      .nav-new { display: none; }
-    }
     @media (max-width: 600px) {
-      nav { padding: 10px 0; }
-      .nav-inner { padding: 0 16px; }
-      .nav-logo { font-size: 17px; }
-      .nav-inner { flex-direction: column; gap: 8px; }
-      /* Seven links: two balanced rows on phones (About to Puzzle Books, then RosterWise, Merch, Contact). */
-      .nav-links { gap: 8px 9px; justify-content: center; flex-wrap: wrap; max-width: 280px; }
-      .nav-links a { font-size: 12px; }
-      .nav-new { display: none; }
       .page-hero { padding: 146px 16px 40px; }
       .page-hero h1 { font-size: 30px; }
       .page-hero p { font-size: 17px; }
@@ -668,9 +566,6 @@
       .footer-col a { font-size: 13px; }
     }
     @media (max-width: 380px) {
-      .nav-links { gap: 6px 7px; }
-      .nav-links a { font-size: 11px; }
-      .nav-logo { font-size: 15px; }
       .page-hero { padding: 138px 12px 32px; }
       .page-hero h1 { font-size: 26px; }
       .game-feature { padding: 40px 12px; }
@@ -681,22 +576,41 @@
   <link rel="stylesheet" href="one-more-escape/feature.css">
   <script defer src="one-more-escape/golden-threshold.js"></script>
   <script defer src="one-more-escape/feature.js"></script>
+  <link rel="stylesheet" href="studio-nav/navigation.css">
+  <script defer src="studio-nav/navigation.js"></script>
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
-    <div class="nav-inner">
-      <a href="index.html" class="nav-logo">GROBE GAMES</a>
-      <ul class="nav-links">
-        <li><a href="index.html#about">About</a></li>
-        <li><a href="games.html" class="active">Games</a></li>
-        <li><a href="word-meadow/index.html" class="nav-highlight">Word Meadow<span class="nav-new">New</span></a></li>
-        <li><a href="puzzle-books/index.html" class="nav-books">Puzzle Books<span class="nav-new">New</span></a></li>
-        <li><a href="rosterwise/index.html" class="nav-rw">RosterWise</a></li>
-        <li><a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch</a></li>
-        <li><a href="index.html#contact">Contact</a></li>
-      </ul>
+  <nav class="studio-nav" aria-label="Main">
+    <div class="studio-nav-inner">
+      <a class="studio-home" href="index.html">GROBE GAMES</a>
+      <div class="studio-titles">
+        <a href="https://onemoreescape.com/">
+          <img src="one-more-escape/ome-closed.webp" width="1000" height="560" alt="One More Escape">
+        </a>
+        <a href="word-meadow/index.html">
+          <img src="studio-nav/word-meadow.webp" width="432" height="210" alt="Word Meadow">
+        </a>
+        <a href="games.html#photon-light-quest" aria-label="Photon Light Quest">
+          <span class="studio-photon" aria-hidden="true"><b>Photon</b> <span>Light</span> <strong>Quest</strong></span>
+        </a>
+        <a href="rosterwise/index.html">
+          <img src="studio-nav/rosterwise.webp" width="528" height="215" alt="RosterWise">
+        </a>
+      </div>
+      <div class="studio-actions">
+        <a href="games.html" aria-current="page">Games</a>
+        <details>
+          <summary>More <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></summary>
+          <div class="studio-menu">
+            <a href="index.html#about">About Grobe Games</a>
+            <a href="puzzle-books/index.html">Puzzle Books</a>
+            <a href="https://grobe-games-llc-shop.fourthwall.com" target="_blank" rel="noopener">Merch Store ↗</a>
+            <a href="#contact">Contact</a>
+          </div>
+        </details>
+      </div>
     </div>
   </nav>
 

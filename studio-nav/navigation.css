@@ -1,0 +1,170 @@
+/* The same four product titles appear on every page with studio navigation. */
+@font-face {
+  font-family: "Studio Outfit";
+  src: url("Outfit.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+html { scroll-padding-top: 96px; }
+.studio-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  background: linear-gradient(108deg, #271441, #161530 42%, #111b33 89%);
+  color: #fff;
+  font: 700 15px/1.2 Nunito, system-ui, sans-serif;
+  box-shadow: 0 2px 18px #25144327;
+}
+.studio-nav--sticky { position: sticky; }
+.studio-nav-inner {
+  max-width: 1152px;
+  padding: 0 26px;
+  margin: auto;
+  height: 88px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: clamp(16px,3.25vw,48px);
+  align-items: center;
+}
+.studio-nav a, .studio-nav summary {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 800;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.studio-nav a:focus-visible, .studio-nav summary:focus-visible {
+  outline: 2px solid #ffda8a;
+  outline-offset: 1px;
+}
+.studio-nav .studio-home {
+  font-size: clamp(16px,1.8vw,20px);
+  white-space: nowrap;
+  letter-spacing: -.035em;
+  font-weight: 900;
+  color: #fff;
+}
+.studio-titles {
+  display: grid;
+  grid-template-columns: 1.04fr 1fr .92fr 1.1fr;
+  border-inline: 1px solid #fff2;
+  align-items: center;
+  padding-inline: 1vw;
+}
+.studio-titles a {
+  height: 74px;
+  min-width: 0;
+  position: relative;
+}
+.studio-titles img {
+  object-fit: contain;
+  width: 94%;
+  max-width: 146px;
+  height: 65px;
+}
+.studio-titles a:nth-child(2) img { height: 57px; }
+.studio-titles a[aria-current]::after, .studio-actions > a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 40%;
+  height: 3px;
+  border-radius: 2px;
+  background: #dfb9ff;
+}
+/* PhotonSplash renders its wordmark as three lines in Outfit. */
+.studio-photon {
+  font: 800 clamp(12px,1.48vw,17px)/1 "Studio Outfit", sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+  color: white;
+  white-space: nowrap;
+}
+.studio-photon > * { display: block; }
+.studio-photon b { font-weight: 800; letter-spacing: .29em; padding-left: .29em; }
+.studio-photon span {
+  font-size: .66em;
+  font-weight: 400;
+  color: #ceffe2;
+  letter-spacing: .7em;
+  padding-left: .7em;
+  margin: .16em 0;
+}
+.studio-photon strong {
+  font-size: 1.3em;
+  font-weight: 900;
+  letter-spacing: .235em;
+  padding-left: .235em;
+  background: linear-gradient(118deg,#33ff88,#55abff,#bc72ff);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 6px #3388ff66);
+}
+.studio-actions { display: flex; align-items: center; gap: 20px; }
+.studio-actions > a { position: relative; }
+.studio-nav summary { gap: 6px; list-style: none; }
+.studio-nav summary::-webkit-details-marker { display: none; }
+.studio-nav details[open] summary svg { transform: rotate(180deg); }
+.studio-nav details[open] summary, .studio-actions > a:hover, .studio-nav summary:hover,
+.studio-nav .studio-home:hover { color: #e4cbff; }
+.studio-menu {
+  position: absolute;
+  right: max(14px, calc((100% - 1100px)/2));
+  top: calc(100% + 6px);
+  width: min(248px, 92vw);
+  padding: 8px;
+  max-height: calc(100dvh - 140px);
+  overflow: auto;
+  border-radius: 17px;
+  background: white;
+  box-shadow: 0 10px 32px #0f0f3538;
+  border: 1px solid #25144314;
+  color: #24193f;
+}
+.studio-menu a { justify-content: start; padding: 0 14px; }
+.studio-menu a:is(:hover, :focus-visible, [aria-current]) { background: #f5edff; color: #6a289d; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .studio-titles img, .studio-photon { transition: transform .18s ease; }
+  .studio-titles a:hover > * { transform: translateY(-2px) scale(1.055); }
+}
+@media (max-width: 960px) {
+  .studio-nav-inner { padding: 0 16px; gap: 14px; }
+  .studio-actions { gap: 14px; font-size: 14px; }
+  .studio-titles { padding-inline: 6px; }
+}
+@media (max-width: 780px) {
+  html { scroll-padding-top: 124px; }
+  .studio-nav-inner {
+    height: auto;
+    grid-template-columns: auto auto;
+    grid-template-rows: 46px 64px;
+    gap: 0;
+    padding: 0 10px 4px;
+  }
+  .studio-nav .studio-home { justify-self: start; margin-left: 6px; }
+  .studio-actions { grid-row: 1; grid-column: 2; justify-self: end; margin-right: 6px; }
+  .studio-titles {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border: none;
+    border-top: 1px solid #ffffff20;
+    padding: 0;
+    width: min(100%, 540px);
+    justify-self: center;
+  }
+  .studio-titles a { height: 62px; }
+  .studio-titles img, .studio-titles a:nth-child(2) img { height: 55px; }
+  .studio-photon { font-size: clamp(10.5px, 2.98vw, 15px); }
+  .studio-menu { right: 12px; }
+}
+@media (min-width: 601px) and (max-width: 780px) {
+  .studio-nav ~ :is(.hero, .page-hero, .rw-hero, .shelf-hero) { padding-top: 146px; }
+}
+@media (forced-colors: active) {
+  .studio-photon strong { color: CanvasText; }
+}
