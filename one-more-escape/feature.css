@@ -1,0 +1,174 @@
+/* One More Escape · shared by the studio homepage and games catalog. */
+.ome {
+  padding: 0 24px 46px;
+  scroll-margin-top: 130px;
+}
+.ome-panel {
+  color: #fff;
+  position: relative;
+  isolation: isolate;
+  max-width: 1052px;
+  margin: auto;
+  overflow: hidden;
+  background: #081421;
+  border-radius: 28px;
+  box-shadow: 0 18px 45px #27144228;
+}
+.ome-scene, .ome-panel::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+  object-position: var(--focus, 59%) center;
+}
+.ome-panel::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #060f1afa 0%, #06101fec 23%, #071323bd 42%, transparent 68%);
+}
+.ome-copy {
+  padding: 37px 0 42px;
+  margin-left: 5%;
+  width: 40%;
+  max-width: 390px;
+  text-align: center;
+}
+.ome-date {
+  color: #ffda94;
+  font-size: clamp(11px, 1.13vw, 12px);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.ome-date span { margin: 0 .2em; }
+#ome-title {
+  position: relative;
+  max-width: 355px;
+  margin: 12px auto;
+  line-height: 1;
+}
+#ome-title img, #ome-title canvas { display: block; width: 100%; height: auto; }
+#ome-title canvas { position: absolute; inset: 0; }
+#ome-title canvas[hidden] { display: none; }
+#ome-title.is-playing img { opacity: 0; }
+.ome-description {
+  margin: 0 auto 24px;
+  font-size: clamp(16px, 1.65vw, 18px);
+  font-weight: 600;
+  line-height: 1.5;
+  color: #f8f6ef;
+  text-wrap: balance;
+  text-shadow: 0 1px 5px #000;
+}
+.ome a { text-decoration: none; }
+.ome-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 24px;
+  border-radius: 50px;
+  color: #101b28;
+  background: linear-gradient(#ffe3a5, #efbd6c);
+  box-shadow: 0 4px 16px #0005, inset 0 1px #fff6ca;
+  font-size: 16px;
+  font-weight: 900;
+}
+.ome svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ome-link:hover { background: #ffebbd; }
+.ome :focus-visible { outline: 3px solid white; outline-offset: 4px; }
+.ome-film { opacity: 0; pointer-events: none; }
+.ome-film.has-frame { opacity: 1; }
+.ome-motion:not([hidden]) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffdfad66;
+  border-radius: 50%;
+  background: #061220d9;
+  color: #ffe0a4;
+  cursor: pointer;
+}
+.ome-motion:hover { background: #16293e; }
+.ome-motion:not(.playing) .ome-pause, .ome-motion.playing .ome-play { display: none; }
+.ome-rooms:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #061220d9;
+  border: 1px solid #ffdfad66;
+  border-radius: 32px;
+  position: absolute;
+  right: 5%;
+  bottom: 38px;
+  width: min(42%, 360px);
+  padding: 6px;
+  text-align: center;
+  backdrop-filter: blur(10px);
+}
+.ome-rooms button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #ffe0a4;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.ome-rooms button:hover { background: #ffffff22; }
+.ome-rooms span, .ome-rooms a { display: block; line-height: 1.3; }
+.ome-rooms span { font-size: 10px; font-weight: 900; color: #ffda94; letter-spacing: .19em; text-transform: uppercase; }
+.ome-rooms a { font-weight: 800; color: white; font-size: 16px; margin-top: 2px; }
+.ome-rooms a:hover { text-decoration: underline; }
+@media (max-width: 960px) {
+  .ome-scene { object-position: 42% center; }
+  .ome-copy { margin-left: 4%; width: 43%; }
+  .ome-rooms a { font-size: 14px; }
+  .ome-rooms:not([hidden]) { right: 3%; width: 46%; }
+}
+@media (max-width: 740px) {
+  .ome { padding: 0 16px 28px; }
+  .ome-panel {
+    --scene-height: clamp(196px, 61vw, 320px);
+    max-width: 510px;
+    padding-top: var(--scene-height);
+    border-radius: 22px;
+  }
+  .ome-scene { object-position: var(--focus, 59%) center; height: calc(var(--scene-height) + 42px); }
+  .ome-panel::before {
+    background: linear-gradient(transparent calc(var(--scene-height) - 85px), #081421 calc(var(--scene-height) + 42px));
+  }
+  .ome-copy { margin: auto; width: 100%; padding: 0 20px 30px; }
+  .ome-date { font-size: clamp(10px, 2.75vw, 12px); letter-spacing: .11em; }
+  #ome-title { max-width: 290px; margin: 10px auto; }
+  .ome-description { margin-bottom: 20px; }
+  .ome-link { padding: 13px 19px; font-size: 15px; gap: 10px; }
+  .ome-rooms:not([hidden]) {
+    inset: calc(var(--scene-height) - 48px) auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: min(94%, 340px);
+    padding: 3px;
+  }
+  .ome-rooms a { font-size: clamp(12px, 3.5vw, 15px); }
+}
+@media (max-width: 360px) {
+  .ome-link { font-size: 14px; padding-inline: 12px; gap: 8px; }
+  .ome-date { letter-spacing: .07em; }
+}
